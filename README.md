@@ -88,6 +88,38 @@ Dashboard : http://localhost:8501. API et documentation : http://localhost:8000/
 
 Endpoints : `/api/health`, `/api/vehicles`, `/api/vehicles/{bike_id}`, `/api/vehicle-types`, `/api/kpis`, `/api/kpis/history`, `/api/distributions`, `/api/weather`.
 
+### Exécution sur un environnement distinct (SSH et Docker)
+
+Test réalisé le 04/12/2026 dans une VM Ubuntu 24.04 (Multipass), avec connexion SSH par clé. La VM ne reçoit que `docker-compose.yml` : les images viennent de Docker Hub, sans code source ni construction.
+
+Depuis le PC (remplacer `IP` par l'adresse de la VM) :
+
+```powershell
+scp -i "$env:USERPROFILE\.ssh\um-vm" docker-compose.yml ubuntu@IP:/home/ubuntu/um-run/
+ssh -i "$env:USERPROFILE\.ssh\um-vm" ubuntu@IP
+```
+
+Dans la VM (le `.env` est généré sur place, sans affichage des valeurs) :
+
+```bash
+cd ~/um-run
+printf 'APP_DB_PASSWORD=%s\nSONAR_DB_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" > .env
+chmod 600 .env
+export IMAGE_TAG=e098181
+docker compose --profile app pull postgres cassandra api dashboard pipeline
+docker compose --profile app up -d --no-build postgres cassandra api dashboard pipeline
+docker compose --profile app ps
+curl http://localhost:8000/api/health
+```
+
+Accès depuis le PC par un tunnel SSH, puis http://localhost:8601 (dashboard) et http://localhost:8600/docs (API) :
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\um-vm" -L 8601:localhost:8501 -L 8600:localhost:8000 ubuntu@IP
+```
+
+Résultat : les cinq services démarrent, l'API répond `{"status":"ok","database":"up"}` et le pipeline charge 4951 véhicules. Cette VM est locale : elle ne remplace pas un serveur VPS ou cloud.
+
 ## 5. Tests et qualité
 
 ```powershell
