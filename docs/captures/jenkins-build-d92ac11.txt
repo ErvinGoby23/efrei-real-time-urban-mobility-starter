@@ -1,0 +1,656 @@
+Started by an SCM change
+Obtained Jenkinsfile from git https://github.com/ErvinGoby23/efrei-real-time-urban-mobility-starter
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins in /var/jenkins_home/workspace/urban-mobility
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout)
+[Pipeline] checkout
+Selected Git installation does not exist. Using Default
+The recommended git tool is: NONE
+No credentials specified
+ > git rev-parse --resolve-git-dir /var/jenkins_home/workspace/urban-mobility/.git # timeout=10
+Fetching changes from the remote Git repository
+ > git config remote.origin.url https://github.com/ErvinGoby23/efrei-real-time-urban-mobility-starter # timeout=10
+Fetching upstream changes from https://github.com/ErvinGoby23/efrei-real-time-urban-mobility-starter
+ > git --version # timeout=10
+ > git --version # 'git version 2.47.3'
+ > git fetch --tags --force --progress -- https://github.com/ErvinGoby23/efrei-real-time-urban-mobility-starter +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git rev-parse refs/remotes/origin/dev^{commit} # timeout=10
+Checking out Revision d92ac117b9c699c9da40a01b9f996764ad9d0de1 (refs/remotes/origin/dev)
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f d92ac117b9c699c9da40a01b9f996764ad9d0de1 # timeout=10
+Commit message: "merge: supervision et documentation dans dev"
+ > git rev-list --no-walk e09818148233bd20d3c55180e819514e2a973283 # timeout=10
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Preparation)
+[Pipeline] sh
++ python3 -m venv .venv
++ .venv/bin/pip install --quiet -r requirements.txt
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Tests)
+[Pipeline] sh
++ rm -rf reports
++ .venv/bin/python -m pytest --junitxml=reports/junit.xml --cov=. --cov-report=term --cov-report=xml:reports/coverage.xml --cov-fail-under=80
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-8.4.2, pluggy-1.7.0
+rootdir: /var/jenkins_home/workspace/urban-mobility
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, cov-7.1.0
+collected 98 items
+
+tests/test_api.py ...................                                    [ 19%]
+tests/test_bronze.py ...                                                 [ 22%]
+tests/test_dashboard.py ...........                                      [ 33%]
+tests/test_dott_api.py ...                                               [ 36%]
+tests/test_gold.py ......                                                [ 42%]
+tests/test_load.py ..........                                            [ 53%]
+tests/test_logs.py .                                                     [ 54%]
+tests/test_run.py ......                                                 [ 60%]
+tests/test_silver.py ...............................                     [ 91%]
+tests/test_silver_files.py ......                                        [ 97%]
+tests/test_weather_api.py ..                                             [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /var/jenkins_home/workspace/urban-mobility/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_dashboard.py::test_page
+tests/test_dashboard.py::test_page_without_data
+tests/test_dashboard.py::test_page_shows_api_error
+  /var/jenkins_home/workspace/urban-mobility/.venv/lib/python3.13/site-packages/streamlit/time_util.py:73: DeprecationWarning: The 'generic' unit for NumPy timedelta is deprecated, and will raise an error in the future. This includes implicit conversion of bare integers (e.g. `+ 1`). Please use a specific unit instead.
+    seconds: float = pd.Timedelta(t).total_seconds()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: /var/jenkins_home/workspace/urban-mobility/reports/junit.xml -
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.5-final-0 ________________
+
+Name                         Stmts   Miss  Cover
+------------------------------------------------
+backend/__init__.py              0      0   100%
+backend/database.py             20      0   100%
+backend/main.py                 50      0   100%
+backend/queries.py               9      0   100%
+data_pipeline/__init__.py        0      0   100%
+data_pipeline/bronze.py         32      1    97%
+data_pipeline/gold.py           43      1    98%
+data_pipeline/load.py           91      1    99%
+data_pipeline/logs.py            9      0   100%
+data_pipeline/run.py            51      1    98%
+data_pipeline/silver.py        118      1    99%
+frontend/__init__.py             0      0   100%
+frontend/api_client.py          13      0   100%
+frontend/app.py                 23      1    96%
+frontend/filters.py             41      0   100%
+frontend/views.py               66      1    98%
+starter/__init__.py              0      0   100%
+starter/api/__init__.py          0      0   100%
+starter/api/dott_api.py         59     18    69%
+starter/api/weather_api.py      19      4    79%
+------------------------------------------------
+TOTAL                          644     29    95%
+Coverage XML written to file reports/coverage.xml
+Required test coverage of 80% reached. Total coverage: 95.50%
+======================== 98 passed, 4 warnings in 9.36s ========================
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Analyse SonarQube)
+[Pipeline] tool
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] withSonarQubeEnv
+Injecting SonarQube environment variables using the configuration: sonarqube
+[Pipeline] {
+[Pipeline] sh
++ /var/jenkins_home/tools/hudson.plugins.sonar.SonarRunnerInstallation/sonar-scanner/bin/sonar-scanner
+20:39:38.570 INFO  Scanner configuration file: /var/jenkins_home/tools/hudson.plugins.sonar.SonarRunnerInstallation/sonar-scanner/conf/sonar-scanner.properties
+20:39:38.576 INFO  Project root configuration file: /var/jenkins_home/workspace/urban-mobility/sonar-project.properties
+20:39:38.597 INFO  SonarScanner CLI 8.5.0.16571
+20:39:38.603 INFO  Linux 6.6.87.2-microsoft-standard-WSL2 amd64
+20:39:41.862 INFO  Communicating with SonarQube Community Build 26.11.0.134175
+20:39:41.863 INFO  JRE provisioning: os[linux], arch[x86_64]
+20:39:42.752 INFO  Starting SonarScanner Engine...
+20:39:42.753 INFO  Java 21.0.13 Eclipse Adoptium (64-bit)
+20:39:45.450 INFO  Load global settings
+20:39:45.683 INFO  Load global settings (done) | time=233ms
+20:39:45.686 INFO  Server id: 303924D4-AaJAalJMfA9YFQR1SL6T
+20:39:45.692 INFO  Found an active CI vendor: 'Jenkins'
+20:39:46.232 INFO  Loading required plugins
+20:39:46.245 INFO  Load plugins index
+20:39:46.371 INFO  Load plugins index (done) | time=123ms
+20:39:46.372 INFO  Load/download plugins
+20:39:46.404 INFO  Load/download plugins (done) | time=33ms
+20:39:47.091 INFO  Load project settings for component key: 'urban-mobility'
+20:39:47.184 INFO  Load project settings for component key: 'urban-mobility' (done) | time=87ms
+20:39:47.214 INFO  Process project properties
+20:39:47.256 INFO  Process project properties (done) | time=44ms
+20:39:47.272 INFO  Project key: urban-mobility
+20:39:47.273 INFO  Base dir: /var/jenkins_home/workspace/urban-mobility
+20:39:47.273 INFO  Working dir: /var/jenkins_home/workspace/urban-mobility/.scannerwork
+20:39:47.451 INFO  Load quality profiles
+20:39:47.600 INFO  Load quality profiles (done) | time=149ms
+20:39:47.671 INFO  Load active rules
+20:39:48.195 INFO  Load active rules (done) | time=524ms
+20:39:48.215 INFO  Load analysis cache
+20:39:48.270 INFO  Load analysis cache | time=61ms
+20:39:48.419 INFO  Preprocessing files...
+20:39:48.505 INFO  2 languages detected in 42 preprocessed files (done) | time=88ms
+20:39:48.506 INFO  33 files ignored because of scm ignore settings
+20:39:48.508 INFO  Loading plugins for detected languages
+20:39:48.508 INFO  Load/download plugins
+20:39:48.522 INFO  Load/download plugins (done) | time=14ms
+20:39:48.790 INFO  Load project repositories
+20:39:48.946 INFO  Load project repositories (done) | time=155ms
+20:39:48.985 INFO  Indexing files...
+20:39:48.985 INFO  Project configuration:
+20:39:48.986 INFO    Excluded sources for coverage: starter/main.py
+20:39:49.006 INFO  42 files indexed (done) | time=20ms
+20:39:49.008 INFO  Quality profile for docker: Sonar way core
+20:39:49.008 INFO  Quality profile for py: Sonar way core
+20:39:49.008 INFO  ------------- Run sensors on module urban-mobility
+20:39:49.072 INFO  Load metrics repository
+20:39:49.110 INFO  Load metrics repository (done) | time=39ms
+20:39:49.687 INFO  Sensor IaC YAML File Type Classification Sensor [iac]
+20:39:49.690 INFO  Sensor IaC YAML File Type Classification Sensor [iac] (done) | time=3ms
+20:39:49.691 INFO  Sensor IaC hadolint report Sensor [iac]
+20:39:49.691 INFO  Sensor IaC hadolint report Sensor [iac] (done) | time=0ms
+20:39:49.691 INFO  Sensor Java Config Sensor [iac]
+20:39:49.692 INFO  There are no files to be analyzed for the Java language
+20:39:49.692 INFO  Sensor Java Config Sensor [iac] (done) | time=0ms
+20:39:49.692 INFO  Sensor IaC Docker Sensor [iac]
+20:39:49.768 INFO  3 source files to be analyzed
+20:39:49.905 INFO  3/3 source files have been analyzed
+20:39:49.905 INFO  Sensor IaC Docker Sensor [iac] (done) | time=213ms
+20:39:49.905 INFO  Sensor Python Sensor [python]
+20:39:50.759 INFO  Starting global symbols computation
+20:39:50.761 INFO  32 source files to be analyzed
+20:39:51.504 INFO  32/32 source files have been analyzed
+20:39:51.505 INFO  Finished step global symbols computation in 744ms
+20:39:51.588 INFO  Starting rules execution
+20:39:51.589 INFO  32 source files to be analyzed
+20:39:52.555 INFO  32/32 source files have been analyzed
+20:39:52.555 INFO  Finished step rules execution in 966ms
+20:39:52.556 INFO  The Python analyzer was able to leverage cached data from previous analyses for 0 out of 32 files. These files were not parsed.
+20:39:52.559 INFO  Sensor Python Sensor [python] (done) | time=2652ms
+20:39:52.560 INFO  Sensor Cobertura Sensor for Python coverage [python]
+20:39:52.702 INFO  Python test coverage
+20:39:52.705 INFO  Parsing report '/var/jenkins_home/workspace/urban-mobility/reports/coverage.xml'
+20:39:52.767 INFO  Sensor Cobertura Sensor for Python coverage [python] (done) | time=205ms
+20:39:52.768 INFO  Sensor PythonXUnitSensor [python]
+20:39:52.937 INFO  Sensor PythonXUnitSensor [python] (done) | time=172ms
+20:39:52.937 INFO  Sensor Python Dependency Sensor [python]
+20:39:52.947 INFO  Sensor Python Dependency Sensor [python] (done) | time=9ms
+20:39:52.947 INFO  Sensor TextAndSecretsSensor [text]
+20:39:52.986 INFO  Available processors: 8
+20:39:52.986 INFO  Using 8 threads for analysis.
+20:39:53.440 INFO  Start fetching files for the text and secrets analysis
+20:39:53.448 INFO  Using Git CLI to retrieve dirty files
+20:39:53.460 INFO  Retrieving language associated files and files included via "sonar.text.inclusions" that are tracked by git
+20:39:53.461 INFO  Starting the text and secrets analysis
+20:39:53.464 INFO  35 source files to be analyzed for the text and secrets analysis
+20:39:53.510 INFO  35/35 source files have been analyzed for the text and secrets analysis
+20:39:53.514 INFO  Sensor TextAndSecretsSensor [text] (done) | time=567ms
+20:39:53.519 INFO  ------------- Run sensors on project
+20:39:53.798 INFO  Sensor IaC Project Sensor [iac]
+20:39:53.800 INFO  Sensor IaC Project Sensor [iac] (done) | time=2ms
+20:39:53.800 INFO  Sensor Zero Coverage Sensor
+20:39:53.800 INFO  Sensor Zero Coverage Sensor (done) | time=0ms
+20:39:53.800 INFO  ------------- Gather SCA dependencies on project
+20:39:53.807 INFO  Dependency analysis skipped
+20:39:53.829 INFO  CPD Executor 7 files had no CPD blocks
+20:39:53.829 INFO  CPD Executor Calculating CPD for 14 files
+20:39:53.847 INFO  CPD Executor CPD calculation finished (done) | time=16ms
+20:39:53.857 INFO  SCM revision ID 'd92ac117b9c699c9da40a01b9f996764ad9d0de1'
+20:39:53.979 INFO  Analysis report generated in 116ms, dir size=344.7 kB
+20:39:54.092 INFO  Analysis report compressed in 112ms, zip size=163.0 kB
+20:39:54.189 INFO  Analysis report uploaded in 94ms
+20:39:54.189 INFO  ANALYSIS SUCCESSFUL, you can find the results at: http://sonarqube:9000/dashboard?id=urban-mobility
+20:39:54.189 INFO  Note that you will be able to access the updated dashboard once the server has processed the submitted analysis report
+20:39:54.189 INFO  More about the report processing at http://sonarqube:9000/api/ce/task?id=b8f1fdf4-1d1d-4e5c-89c2-4aa8f76ddbba
+20:39:54.211 INFO  Analysis total time: 11.401 s
+20:39:54.250 INFO  SonarScanner Engine completed successfully
+20:39:54.383 INFO  EXECUTION SUCCESS
+20:39:54.384 INFO  Total time: 15.864s
+[Pipeline] }
+[Pipeline] // withSonarQubeEnv
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Quality Gate)
+[Pipeline] timeout
+Timeout set to expire in 5 min 0 sec
+[Pipeline] {
+[Pipeline] waitForQualityGate
+Checking status of SonarQube task 'b8f1fdf4-1d1d-4e5c-89c2-4aa8f76ddbba' on server 'sonarqube'
+SonarQube task 'b8f1fdf4-1d1d-4e5c-89c2-4aa8f76ddbba' status is 'IN_PROGRESS'
+SonarQube task 'b8f1fdf4-1d1d-4e5c-89c2-4aa8f76ddbba' status is 'SUCCESS'
+SonarQube task 'b8f1fdf4-1d1d-4e5c-89c2-4aa8f76ddbba' completed. Quality gate is 'OK'
+[Pipeline] }
+[Pipeline] // timeout
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Build Docker)
+[Pipeline] sh
++ git rev-parse --short=7 HEAD
++ TAG=d92ac11
++ docker build -t ervin23/urban-mobility-api:d92ac11 -f backend/Dockerfile .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 322B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 1.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 130B 0.0s done
+#3 DONE 0.0s
+
+#4 [1/6] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 8.59kB 0.0s done
+#5 DONE 0.0s
+
+#6 [2/6] WORKDIR /app
+#6 CACHED
+
+#7 [3/6] COPY backend/requirements.txt .
+#7 CACHED
+
+#8 [4/6] RUN pip install --no-cache-dir -r requirements.txt
+#8 CACHED
+
+#9 [5/6] COPY backend ./backend
+#9 CACHED
+
+#10 [6/6] RUN useradd --create-home app
+#10 CACHED
+
+#11 exporting to image
+#11 exporting layers done
+#11 exporting manifest sha256:dac2e79a77f8d480eb714c6910505a82ca17111ea73cebeac59e611f5af4aac7 done
+#11 exporting config sha256:4a7f66582fa597f33d92b6da1d4af37b1a0b98db89f67b672b66be9125d114b3 done
+#11 exporting attestation manifest sha256:f5cc581d45069dd03a474524f6f34e893f0329192c00b0446d8b21bd3d6cdfcb 0.0s done
+#11 exporting manifest list sha256:a6b9260e468ddf43b44cfdf4c2ccf5d1dd29a21f004b9a61c012ac5a9e39709f 0.0s done
+#11 naming to docker.io/ervin23/urban-mobility-api:d92ac11
+#11 naming to docker.io/ervin23/urban-mobility-api:d92ac11 done
+#11 unpacking to docker.io/ervin23/urban-mobility-api:d92ac11 done
+#11 DONE 0.2s
++ docker build -t ervin23/urban-mobility-dashboard:d92ac11 -f frontend/Dockerfile .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 384B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.2s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 130B done
+#3 DONE 0.0s
+
+#4 [1/6] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 12.03kB done
+#5 DONE 0.0s
+
+#6 [3/6] COPY frontend/requirements.txt .
+#6 CACHED
+
+#7 [4/6] RUN pip install --no-cache-dir -r requirements.txt
+#7 CACHED
+
+#8 [2/6] WORKDIR /app
+#8 CACHED
+
+#9 [5/6] COPY frontend ./frontend
+#9 CACHED
+
+#10 [6/6] RUN useradd --create-home app
+#10 CACHED
+
+#11 exporting to image
+#11 exporting layers done
+#11 exporting manifest sha256:5ff321d430010fbf2300f7580bb6ace7d0e3a89544fae57668fd5ae9f83468b3 done
+#11 exporting config sha256:3a2d475220940fb5d7b5d96eede2dce6921e4cb099b89a2b6fff8359e8523f04 done
+#11 exporting attestation manifest sha256:166fa33aa6166721a75ce52381d6330668b8f8ceb37fd92678270bb6abf02819 0.0s done
+#11 exporting manifest list sha256:cc384db54612ee98cc1df114bd67513eae455a4da85245f7ae3af420637bda6a
+#11 exporting manifest list sha256:cc384db54612ee98cc1df114bd67513eae455a4da85245f7ae3af420637bda6a 0.0s done
+#11 naming to docker.io/ervin23/urban-mobility-dashboard:d92ac11 done
+#11 unpacking to docker.io/ervin23/urban-mobility-dashboard:d92ac11 done
+#11 DONE 0.1s
++ docker build -t ervin23/urban-mobility-pipeline:d92ac11 -f data_pipeline/Dockerfile .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 380B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.2s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 130B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 35.12kB 0.0s done
+#5 DONE 0.0s
+
+#6 [6/8] COPY database ./database
+#6 CACHED
+
+#7 [5/8] COPY data_pipeline ./data_pipeline
+#7 CACHED
+
+#8 [7/8] COPY starter ./starter
+#8 CACHED
+
+#9 [4/8] RUN pip install --no-cache-dir -r requirements.txt
+#9 CACHED
+
+#10 [2/8] WORKDIR /app
+#10 CACHED
+
+#11 [3/8] COPY data_pipeline/requirements.txt .
+#11 CACHED
+
+#12 [8/8] RUN useradd --create-home app && mkdir data && chown app data
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:600938e852e35c7e23cc41412a74ea40ef452db0e84c52005d0dcf9b76a36923 done
+#13 exporting config sha256:e7045ebce7217e5e5a05b883ce8235b40526f92c700d94e8f7e3e5b3378b6764 done
+#13 exporting attestation manifest sha256:1c157fd085443456eef7720fd315c8bc9c34ff90e9ad6827d9f7e6b6f2f40273
+#13 exporting attestation manifest sha256:1c157fd085443456eef7720fd315c8bc9c34ff90e9ad6827d9f7e6b6f2f40273 0.0s done
+#13 exporting manifest list sha256:bf8fe47a81da39970f08369b593489d5fea7b8aa486afea62f932ca209a9740f 0.0s done
+#13 naming to docker.io/ervin23/urban-mobility-pipeline:d92ac11 done
+#13 unpacking to docker.io/ervin23/urban-mobility-pipeline:d92ac11 done
+#13 DONE 0.1s
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Publication Docker Hub)
+[Pipeline] withCredentials
+Masking supported pattern matches of $DOCKER_TOKEN
+[Pipeline] {
+[Pipeline] sh
++ set +x
+
+WARNING! Your credentials are stored unencrypted in '/tmp/tmp.XaMuoLakAG/config.json'.
+Configure a credential helper to remove this warning. See
+https://docs.docker.com/go/credential-store/
+
+Login Succeeded
+The push refers to repository [docker.io/ervin23/urban-mobility-api]
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+40748add9f4f: Waiting
+44136fa355b3: Waiting
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+40748add9f4f: Waiting
+44136fa355b3: Waiting
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+40748add9f4f: Waiting
+44136fa355b3: Waiting
+44136fa355b3: Waiting
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+40748add9f4f: Waiting
+44136fa355b3: Waiting
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+40748add9f4f: Layer already exists
+44136fa355b3: Already exists
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+ac4f3e55c849: Waiting
+1c3a4e8fef41: Waiting
+f9cd51601e53: Waiting
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+cac7e5a43a78: Waiting
+1c3a4e8fef41: Waiting
+f9cd51601e53: Layer already exists
+cf925661fa2b: Waiting
+7cb68d39cd28: Layer already exists
+ad54c6b2fdbd: Waiting
+ac4f3e55c849: Layer already exists
+03bf319e97a9: Layer already exists
+b2b8b14b8e08: Waiting
+cf925661fa2b: Layer already exists
+ad54c6b2fdbd: Layer already exists
+b2b8b14b8e08: Layer already exists
+cac7e5a43a78: Layer already exists
+1c3a4e8fef41: Pushed
+d92ac11: digest: sha256:a6b9260e468ddf43b44cfdf4c2ccf5d1dd29a21f004b9a61c012ac5a9e39709f size: 856
+The push refers to repository [docker.io/ervin23/urban-mobility-dashboard]
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+f301d45a74f3: Waiting
+ac4f3e55c849: Waiting
+f301d45a74f3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+f301d45a74f3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+f301d45a74f3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+f301d45a74f3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Layer already exists
+f301d45a74f3: Waiting
+44136fa355b3: Already exists
+40748add9f4f: Waiting
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+f9cd51601e53: Waiting
+f301d45a74f3: Waiting
+40748add9f4f: Layer already exists
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+81d6e1f41118: Layer already exists
+46b9e7f75b00: Layer already exists
+03bf319e97a9: Layer already exists
+7cb68d39cd28: Layer already exists
+71f2755440cf: Layer already exists
+b2bc6c38d9c6: Waiting
+f9cd51601e53: Layer already exists
+f301d45a74f3: Waiting
+b2bc6c38d9c6: Layer already exists
+f301d45a74f3: Pushed
+d92ac11: digest: sha256:cc384db54612ee98cc1df114bd67513eae455a4da85245f7ae3af420637bda6a size: 856
+The push refers to repository [docker.io/ervin23/urban-mobility-pipeline]
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+44136fa355b3: Waiting
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+bd56d2586fe3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+44136fa355b3: Waiting
+40748add9f4f: Waiting
+ac4f3e55c849: Waiting
+40748add9f4f: Waiting
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+44136fa355b3: Already exists
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+40748add9f4f: Waiting
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+ac4f3e55c849: Waiting
+bd56d2586fe3: Waiting
+f9cd51601e53: Waiting
+40748add9f4f: Layer already exists
+03bf319e97a9: Waiting
+7cb68d39cd28: Waiting
+03bf319e97a9: Layer already exists
+d1c28ce9b1d2: Waiting
+ac4f3e55c849: Layer already exists
+bd56d2586fe3: Waiting
+7cb68d39cd28: Layer already exists
+668895fdd513: Waiting
+4f928c6ece08: Waiting
+f9cd51601e53: Layer already exists
+a1d8b6811837: Waiting
+98e4401c3159: Waiting
+bd56d2586fe3: Waiting
+668895fdd513: Layer already exists
+4f928c6ece08: Layer already exists
+7024ae8f3a28: Waiting
+a1d8b6811837: Layer already exists
+d1c28ce9b1d2: Layer already exists
+7024ae8f3a28: Waiting
+98e4401c3159: Waiting
+bd56d2586fe3: Waiting
+7024ae8f3a28: Layer already exists
+98e4401c3159: Layer already exists
+bd56d2586fe3: Pushed
+d92ac11: digest: sha256:bf8fe47a81da39970f08369b593489d5fea7b8aa486afea62f932ca209a9740f size: 856
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Deploiement)
+[Pipeline] withCredentials
+Masking supported pattern matches of $KUBECONFIG
+[Pipeline] {
+[Pipeline] sh
++ git rev-parse --short=7 HEAD
++ TAG=d92ac11
++ kubectl apply -f k8s/config.yaml -f k8s/postgres.yaml -f k8s/cassandra.yaml
+configmap/app-config unchanged
+statefulset.apps/postgres configured
+statefulset.apps/cassandra configured
++ sed s|\(urban-mobility-api\):[a-z0-9]*|\1:d92ac11| k8s/api.yaml
++ kubectl apply -f -
+deployment.apps/api configured
++ sed s|\(urban-mobility-dashboard\):[a-z0-9]*|\1:d92ac11| k8s/dashboard.yaml
++ kubectl apply -f -
+deployment.apps/dashboard configured
++ sed s|\(urban-mobility-pipeline\):[a-z0-9]*|\1:d92ac11| k8s/pipeline.yaml
++ kubectl apply -f -
+deployment.apps/pipeline configured
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Verification)
+[Pipeline] withCredentials
+Masking supported pattern matches of $KUBECONFIG
+[Pipeline] {
+[Pipeline] sh
++ kubectl rollout status statefulset/postgres -n urban-mobility --timeout=600s
+partitioned roll out complete: 1 new pods have been updated...
++ kubectl rollout status statefulset/cassandra -n urban-mobility --timeout=600s
+partitioned roll out complete: 3 new pods have been updated...
++ kubectl rollout status deployment/api -n urban-mobility --timeout=600s
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+deployment "api" successfully rolled out
++ kubectl rollout status deployment/dashboard -n urban-mobility --timeout=600s
+deployment "dashboard" successfully rolled out
++ kubectl rollout status deployment/pipeline -n urban-mobility --timeout=600s
+Waiting for deployment "pipeline" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "pipeline" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "pipeline" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "pipeline" rollout to finish: 0 of 1 updated replicas are available...
+deployment "pipeline" successfully rolled out
++ kubectl get pods,services,endpointslices -n urban-mobility -o wide
+NAME                            READY   STATUS    RESTARTS        AGE    IP          NODE             NOMINATED NODE   READINESS GATES
+pod/api-5997d8fb77-qvnsp        1/1     Running   0               32s    10.1.0.48   docker-desktop   <none>           <none>
+pod/api-5997d8fb77-vwbmw        1/1     Running   0               20s    10.1.0.50   docker-desktop   <none>           <none>
+pod/cassandra-0                 1/1     Running   3 (4m53s ago)   108m   10.1.0.40   docker-desktop   <none>           <none>
+pod/cassandra-1                 1/1     Running   2 (4m53s ago)   35m    10.1.0.44   docker-desktop   <none>           <none>
+pod/cassandra-2                 1/1     Running   2 (4m53s ago)   31m    10.1.0.43   docker-desktop   <none>           <none>
+pod/dashboard-68586ddcc-h82lk   1/1     Running   0               32s    10.1.0.49   docker-desktop   <none>           <none>
+pod/pipeline-9c79c8b55-5tvz4    1/1     Running   0               1s     10.1.0.51   docker-desktop   <none>           <none>
+pod/postgres-0                  1/1     Running   3 (4m56s ago)   108m   10.1.0.35   docker-desktop   <none>           <none>
+
+NAME                TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)             AGE    SELECTOR
+service/api         ClusterIP   10.107.133.247   <none>        8000/TCP            104m   app=api
+service/cassandra   ClusterIP   None             <none>        9042/TCP,7000/TCP   108m   app=cassandra
+service/dashboard   NodePort    10.105.175.11    <none>        8501:30501/TCP      104m   app=dashboard
+service/postgres    ClusterIP   10.101.252.236   <none>        5432/TCP            108m   app=postgres
+
+NAME                                             ADDRESSTYPE   PORTS       ENDPOINTS                       AGE
+endpointslice.discovery.k8s.io/api-h9927         IPv4          8000        10.1.0.48,10.1.0.50             104m
+endpointslice.discovery.k8s.io/cassandra-rr5qs   IPv4          7000,9042   10.1.0.40,10.1.0.43,10.1.0.44   108m
+endpointslice.discovery.k8s.io/dashboard-w4t68   IPv4          8501        10.1.0.49                       104m
+endpointslice.discovery.k8s.io/postgres-2nq4f    IPv4          5432        10.1.0.35                       108m
++ curl --fail --silent --show-error --retry 5 --retry-all-errors http://host.docker.internal:30501/_stcore/health
+ok
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Declarative: Post Actions)
+[Pipeline] junit
+Recording test results
+[Checks API] No suitable checks publisher found.
+[Pipeline] archiveArtifacts
+Archiving artifacts
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] End of Pipeline
+Finished: SUCCESS

@@ -121,3 +121,11 @@ Objectif : tenter de créer un réplica en retard, rattrapage automatique désac
 Les niveaux de cohérence ne remplacent pas une stratégie applicative de gestion des conflits ou de synchronisation : en cas d'écritures concurrentes, Cassandra garde la valeur à l'horodatage le plus récent. Un nœud resté longtemps arrêté doit être réparé avec `nodetool repair`.
 
 Le pipeline utilise le niveau par défaut du pilote Python (LOCAL_ONE). Il privilégie la disponibilité : la collecte continue tant qu'un réplica répond.
+
+## Répartition des réplicas d'une clé
+
+```powershell
+kubectl exec -n urban-mobility cassandra-0 -- nodetool getendpoints mobility consistency_test s1-ONE
+```
+
+Résultat du 04/12/2026 : `10.1.0.61`, `10.1.0.63`, `10.1.0.66`, soit les trois nœuds Cassandra. La ligne `s1-ONE` est donc répliquée trois fois (RF = 3). Sortie dans [`../captures/kubernetes.txt`](../captures/kubernetes.txt).

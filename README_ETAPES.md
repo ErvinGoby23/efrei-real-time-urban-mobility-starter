@@ -1,0 +1,577 @@
+# Real-Time Urban Mobility Intelligence : le projet étape par étape
+
+**EFREI, M2 DE2, Intégration et déploiement continu. Projet individuel.**
+
+Ce document retrace ce qui a été fait, dans l'ordre de l'historique Git (travail du 04/12/2026). La présentation technique complète est dans le [README principal](README.md).
+
+## Sommaire
+
+0. Point de départ
+1. Nettoyage des véhicules Dott
+2. Jenkins : tests et couverture
+3. SonarQube et Quality Gate
+4. Pipeline Bronze et Silver avec les bases
+5. Couche Gold
+6. API FastAPI
+7. Dashboard Streamlit
+8. Images Docker
+9. Publication sur Docker Hub
+10. Kubernetes
+11. Déploiement par Jenkins
+12. Supervision
+13. Cassandra : réplication et cohérence
+14. Exécution dans une VM par SSH
+15. Fusion dans `main`
+
+En fin de document : redémarrer et arrêter l'environnement.
+
+## Étape 0 : point de départ
+
+Fork du starter kit, puis travail sur la branche `dev`.
+
+- Fork : https://github.com/ErvinGoby23/efrei-real-time-urban-mobility-starter
+- Starter kit : https://github.com/Santoudllo/efrei-real-time-urban-mobility-starter
+
+Toutes les commandes se lancent dans PowerShell, à la racine du dépôt, sauf mention contraire :
+
+```powershell
+cd "C:\Users\ervin\Documents\efrei\master2\intriduction_integratrion_et_deploiment_continue\efrei-real-time-urban-mobility-starter"
+```
+
+## Étape 1 : nettoyage des véhicules Dott
+
+Nettoyage et normalisation des véhicules, puis règles de fraîcheur des remontées et plafond d'autonomie.
+
+Commits : `2c119e2`, `46bd82a`.
+
+Règles retenues dans la version finale :
+
+- zone : latitude 48.6 à 49.1, longitude 2.0 à 2.7 ;
+- doublons : la donnée la plus récente est conservée ;
+- autonomie au-delà de 150 km : inconnue ;
+- date dans le futur de plus de 5 minutes : rejetée ;
+- donnée de plus de 24 h ou sans date : périmée ;
+- batterie critique sous 20 %, faible sous 40 %.
+
+## Étape 2 : Jenkins, tests et couverture
+
+Jenkins a été mis en place tôt, avec un `docker-compose.yml` propre au projet et une image dans `ci/jenkins/`. GitHub Actions a été abandonné.
+
+Commit `7814bda`, fusion `5d7d096`.
+
+```powershell
+docker compose up -d jenkins
+```
+
+Jenkins : http://localhost:8080. Il suit la branche `dev`.
+
+Lancer les tests en local :
+
+```powershell
+C:\venvs\um\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m pytest --cov=. --cov-fail-under=80
+```
+
+![Jenkins : configuration du job](docs/captures/jenkins-job.png)
+
+*Configuration du job `urban-mobility` : pipeline lu depuis Git, adresse du dépôt GitHub et branche `*/dev`. Aucun identifiant n'est nécessaire pour lire ce dépôt.*
+
+![Jenkins : liste des credentials](docs/captures/jenkins-credentials.png)
+
+*Identifiants enregistrés dans Jenkins : `sonar-token`, `dockerhub` et `kubeconfig`. Aucune valeur secrète n'est affichée.*
+
+## Étape 3 : SonarQube et Quality Gate
+
+Ajout de l'analyse SonarQube et du Quality Gate, avec une version de SonarQube figée.
+
+Commits `6aab48b`, `810808d`, fusion `dfc5676`.
+
+```powershell
+docker compose up -d jenkins sonar-db sonarqube
+```
+
+SonarQube : http://localhost:9000. Le Quality Gate `urban-mobility` exige, sur l'ensemble du code, au moins 80 % de couverture et au plus 2,9 % de duplication. S'il échoue, le pipeline s'arrête.
+
+Résultat final : Quality Gate **Passed**, couverture **95,5 %**, duplication **0 %**, 0 problème.
+
+![SonarQube : Quality Gate Passed](docs/captures/sonarqube.png)
+
+*Résultat de l'analyse du projet `urban-mobility` : Quality Gate *Passed*, 0 problème, couverture 95,5 %, duplication 0 %.*
+
+![SonarQube : conditions du Quality Gate](docs/captures/sonarqube-quality-gate.png)
+
+*Conditions du Quality Gate. Sur l'ensemble du code : couverture d'au moins 80 % et duplication d'au plus 2,9 %. Sur le nouveau code : aucun problème, 100 % des points sensibles de sécurité revus, couverture d'au moins 80 % et duplication d'au plus 3 %.*
+
+## Étape 4 : pipeline Bronze et Silver avec les bases
+
+Architecture en médaillons :
+
+- **Bronze** : réponses JSON brutes dans `data/bronze/` ;
+- **Silver** : nettoyage et validation, stockage en Parquet, chargement dans PostgreSQL et Cassandra.
+
+Le pipeline peut être répété à intervalle régulier et écrit des logs.
+
+Commit `c83ca33`, fusion `7acec31`.
+
+Un échec météo n'est pas bloquant. En cas d'échec Dott, les bases ne sont pas modifiées.
+
+Lancer le pipeline en Python (bases dans Docker, mots de passe lus dans `.env`). Si les conteneurs de l'application tournent, les arrêter d'abord :
+
+```powershell
+docker compose --profile app stop api dashboard pipeline
+docker compose up -d postgres cassandra
+C:\venvs\um\Scripts\Activate.ps1
+python -m data_pipeline.run                  # une collecte
+python -m data_pipeline.run --interval 300   # une collecte toutes les 5 minutes
+```
+
+![Pipeline : véhicules chargés](docs/captures/pipeline-logs.png)
+
+*Exécution d'une collecte avec `python -m data_pipeline.run` : le pipeline se termine avec 5029 véhicules chargés.*
+
+## Étape 5 : couche Gold
+
+Calcul des indicateurs, enregistrés en Parquet, avec leur historique.
+
+Commit `dae2425`, fusion `a022271`.
+
+PostgreSQL contient l'état courant et l'historique des indicateurs. Cassandra conserve les snapshots des véhicules, de la météo et des indicateurs.
+
+![Dossiers des médaillons](docs/captures/medaillons-data.png)
+
+*Dossier `data/` du projet : `bronze` (avec `vehicles` et `weather`), `silver` et `gold` (avec `kpis`).*
+
+## Étape 6 : API FastAPI
+
+API avec contrôle de santé, véhicules et indicateurs.
+
+Commit `afc84d8`, fusion `5266e9a`.
+
+Endpoints : `/api/health`, `/api/vehicles`, `/api/vehicles/{bike_id}`, `/api/vehicle-types`, `/api/kpis`, `/api/kpis/history`, `/api/distributions`, `/api/weather`.
+
+Documentation avec Docker Compose : http://localhost:8000/docs.
+
+Lancer l'API en Python, dans un deuxième terminal :
+
+```powershell
+C:\venvs\um\Scripts\Activate.ps1
+python -m uvicorn backend.main:app --port 8000
+```
+
+![API : Swagger](docs/captures/api-swagger.png)
+
+*Documentation Swagger de l'API (`/docs`) : les endpoints sont classés en Santé, Véhicules, Indicateurs et Météo.*
+
+![API : contrôle de santé](docs/captures/api-health.png)
+
+*Contrôle de santé : l'API répond `ok` et la base de données est `up`.*
+
+## Étape 7 : dashboard Streamlit
+
+Tableau de bord avec indicateurs, carte, filtres, répartitions, évolution sur une période et actualisation manuelle ou automatique (60 s).
+
+Commit `1650004`, fusion `c8e3117`.
+
+Lancer le dashboard en Python, dans un troisième terminal (API démarrée) :
+
+```powershell
+C:\venvs\um\Scripts\Activate.ps1
+python -m streamlit run frontend/app.py
+```
+
+Dashboard : http://localhost:8501.
+
+![Dashboard : vue globale](docs/captures/dashboard-global.png)
+
+*Vue sans filtre : 5029 véhicules, les indicateurs, la date de dernière ingestion et la carte colorée selon le niveau de batterie.*
+
+![Dashboard : filtre des batteries critiques](docs/captures/dashboard-batterie-critique.png)
+
+*Filtre *Critiques uniquement* : la carte affiche 503 véhicules, le même nombre que l'indicateur des batteries sous 20 %.*
+
+![Dashboard : répartitions et évolution](docs/captures/dashboard-historique.png)
+
+*En haut, les répartitions par niveau de batterie, autonomie et statut. En bas, l'évolution de la batterie moyenne et du nombre de véhicules critiques.*
+
+## Étape 8 : images Docker
+
+Trois images : API, dashboard et pipeline. Base `python:3.11-slim`, utilisateur non root.
+
+Commit `09cda7b`, fusion `75a013e`.
+
+```powershell
+Copy-Item .env.example .env   # première installation seulement, puis renseigner les mots de passe
+docker compose up -d postgres cassandra
+docker compose --profile app up -d --build
+```
+
+Dashboard : http://localhost:8501. API : http://localhost:8000/docs.
+
+Vérifier les conteneurs et suivre le pipeline :
+
+```powershell
+docker compose --profile app ps
+docker compose --profile app logs -f pipeline
+```
+
+La copie de `.env.example` ne sert qu'à la première installation : elle écrase un `.env` existant.
+
+![Docker Compose : services démarrés](docs/captures/docker-compose-ps.png)
+
+*Services démarrés avec Docker Compose : l'application (API, dashboard, pipeline), les bases PostgreSQL et Cassandra, Jenkins, SonarQube et sa base.*
+
+## Étape 9 : publication sur Docker Hub
+
+Jenkins construit les images et les publie, avec le commit court comme tag. Les chemins du rapport de couverture ont ensuite été corrigés.
+
+Commits `0c0d002`, `65c729c`, fusion `aa25a19`.
+
+- https://hub.docker.com/r/ervin23/urban-mobility-api
+- https://hub.docker.com/r/ervin23/urban-mobility-dashboard
+- https://hub.docker.com/r/ervin23/urban-mobility-pipeline
+
+![Docker Hub : image API](docs/captures/dockerhub-api.png)
+
+*Image de l'API publiée sur Docker Hub avec le tag `d92ac11`, égal au commit court.*
+
+![Docker Hub : image dashboard](docs/captures/dockerhub-dashboard.png)
+
+*Image du dashboard publiée avec le même tag `d92ac11`.*
+
+![Docker Hub : image pipeline](docs/captures/dockerhub-pipeline.png)
+
+*Image du pipeline publiée avec le même tag `d92ac11`.*
+
+## Étape 10 : Kubernetes
+
+L'application a d'abord été déployée sur K3s dans une VM Multipass (`um-vm`). Le cluster retenu ensuite est celui de **Docker Desktop** (kubeadm), sur le PC. K3s a été désactivé dans la VM.
+
+Le cahier des charges prévoit un VPS ou un cloud : le cluster est resté local à cause du coût du cloud.
+
+Commit `8f018a0` (manifests, Cassandra RF=3 et test de cohérence).
+
+```powershell
+kubectl apply -f k8s/namespace.yaml -f k8s/config.yaml
+$s = Read-Host "Mot de passe PostgreSQL" -AsSecureString
+$pw = [System.Net.NetworkCredential]::new("", $s).Password
+kubectl create secret generic app-secrets -n urban-mobility --from-literal=APP_DB_PASSWORD="$pw"
+Remove-Variable s, pw
+kubectl apply -f k8s/postgres.yaml -f k8s/cassandra.yaml
+kubectl rollout status statefulset/cassandra -n urban-mobility --timeout=900s
+kubectl exec -n urban-mobility cassandra-0 -- cqlsh -e "CREATE KEYSPACE IF NOT EXISTS mobility WITH replication = {'class': 'NetworkTopologyStrategy', 'datacenter1': 3};"
+kubectl apply -f k8s/api.yaml -f k8s/dashboard.yaml -f k8s/pipeline.yaml -f k8s/jenkins-rbac.yaml
+```
+
+Le keyspace doit être créé avant le pipeline, sinon il serait créé avec RF=1.
+
+| Composant         | Type                     | Exposition       |
+| ----------------- | ------------------------ | ---------------- |
+| API (2 réplicas) | Deployment               | ClusterIP 8000   |
+| Dashboard         | Deployment               | NodePort 30501   |
+| Pipeline          | Deployment avec volume   | aucune           |
+| PostgreSQL        | StatefulSet avec volume  | ClusterIP 5432   |
+| Cassandra         | StatefulSet, 3 réplicas | service headless |
+
+```powershell
+kubectl get pods,services,endpointslices,pvc -n urban-mobility
+```
+
+Sortie enregistrée (pods `Running`, 5 volumes `Bound`) : [docs/captures/kubernetes.txt](docs/captures/kubernetes.txt).
+
+Consulter les logs :
+
+```powershell
+kubectl logs -n urban-mobility deployment/pipeline --tail=50
+kubectl logs -n urban-mobility deployment/api --tail=50
+```
+
+![Kubernetes : pods, services et volumes](docs/captures/kubernetes-pods.png)
+
+*État du namespace `urban-mobility` : 8 pods `Running`, les services, leurs adresses (endpoints) et 5 volumes `Bound`.*
+
+![Dashboard sur Kubernetes](docs/captures/dashboard-kubernetes.png)
+
+*Dashboard servi par Kubernetes sur `localhost:30501`, avec 5010 véhicules.*
+
+### Retour arrière
+
+Testé sur l'API :
+
+```powershell
+kubectl rollout history deployment/api -n urban-mobility
+kubectl rollout undo deployment/api -n urban-mobility --to-revision=<numéro>
+kubectl rollout status deployment/api -n urban-mobility
+kubectl get deployment api -n urban-mobility -o wide
+```
+
+Le retour arrière ne modifie pas Git : le prochain déploiement Jenkins réapplique le dernier commit.
+
+![Kubernetes : retour arrière de l'API](docs/captures/kubernetes-rollback.png)
+
+*Retour arrière de l'API : après `rollout undo`, le déploiement utilise l'ancienne image `e098181`, avec 2 réplicas sur 2 disponibles.*
+
+![Kubernetes : retour à la version actuelle](docs/captures/kubernetes-rollback-retour.png)
+
+*Second `rollout undo` : l'API revient à l'image `d92ac11`, avec 2 réplicas sur 2 disponibles.*
+
+## Étape 11 : déploiement par Jenkins
+
+Ajout des étapes de déploiement et de vérification.
+
+Commit `786d296`, fusion `e098181`.
+
+| Étape Jenkins         | Rôle                                      |
+| ---------------------- | ------------------------------------------ |
+| Checkout               | récupère le code                         |
+| Preparation            | environnement Python et dépendances       |
+| Tests                  | pytest, couverture d'au moins 80 %         |
+| Analyse SonarQube      | analyse du code                            |
+| Quality Gate           | bloque en cas d'échec                     |
+| Build Docker           | construit les 3 images                     |
+| Publication Docker Hub | pousse les images                          |
+| Deploiement            | applique les manifests avec le nouveau tag |
+| Verification           | attend les rollouts et teste le dashboard  |
+
+Build du commit `d92ac11` : **SUCCESS**, déclenché par un changement Git. 98 tests. Journal complet : [docs/captures/jenkins-build-d92ac11.txt](docs/captures/jenkins-build-d92ac11.txt).
+
+![Jenkins : fin du pipeline](docs/captures/jenkins-fin-pipeline.png)
+
+*Fin du journal d'un build : le test de santé du dashboard répond `ok` et le pipeline se termine par `SUCCESS`.*
+
+![Jenkins : résumé du build 26](docs/captures/jenkins-etapes.png)
+
+*Résumé du build `#26` : révision `d92ac117`, branche `dev`, lancé par un changement dans le dépôt, tests sans erreur.*
+
+## Étape 12 : supervision
+
+Prometheus, kube-state-metrics et Grafana.
+
+Commit `36b6d86`.
+
+```powershell
+kubectl apply -f monitoring/kube-state-metrics.yaml -f monitoring/prometheus.yaml
+$s = Read-Host "Mot de passe Grafana" -AsSecureString
+$pw = [System.Net.NetworkCredential]::new("", $s).Password
+kubectl create secret generic grafana-admin -n monitoring --from-literal=password="$pw"
+Remove-Variable s, pw
+kubectl apply -f monitoring/grafana.yaml
+```
+
+Prometheus : http://localhost:30090. Grafana : http://localhost:30300.
+
+![Prometheus : 3 cibles UP](docs/captures/prometheus-targets.png)
+
+*Les 3 cibles collectées par Prometheus sont `UP` : `kube-state-metrics`, `kubelet-ressources` et `prometheus`.*
+
+![Grafana : supervision technique](docs/captures/grafana.png)
+
+*Tableau de bord de supervision : 3 nœuds Cassandra prêts, 8 pods prêts, aucun pod indisponible ni alerte active au moment de la capture, puis les courbes de disponibilité, CPU et mémoire.*
+
+| Alerte                   | Déclenchement                                       |
+| ------------------------ | ---------------------------------------------------- |
+| `PodIndisponible`      | un pod non prêt pendant 1 minute                    |
+| `CassandraInjoignable` | moins de 3 nœuds prêts pendant 1 minute            |
+| `MemoireElevee`        | plus de 90 % de la limite mémoire pendant 5 minutes |
+
+Limites : aucune notification envoyée, et les métriques de requêtes et de latence de l'API ne sont pas collectées.
+
+Vérifier la supervision :
+
+```powershell
+kubectl get pods,services -n monitoring
+```
+
+![Prometheus : alertes](docs/captures/prometheus-alertes.png)
+
+*Les 3 règles d'alerte sont chargées et inactives : aucune condition d'alerte n'est remplie.*
+
+## Étape 13 : Cassandra, réplication et cohérence
+
+3 nœuds, RF = 3. Détail des commandes et interprétations : [docs/cassandra/README.md](docs/cassandra/README.md). Commit de la documentation : `b098e88`.
+
+| Scénario                | Nœuds     | ONE     | QUORUM  | ALL     | Sortie                                   |
+| ------------------------ | ---------- | ------- | ------- | ------- | ---------------------------------------- |
+| 1. Cluster sain          | 3 UN       | succès | succès | succès | [scenario1](docs/cassandra/scenario1.txt) |
+| 2. Un nœud arrêté     | 2 UN, 1 DN | succès | succès | échec  | [scenario2](docs/cassandra/scenario2.txt) |
+| 4. Deux nœuds arrêtés | 1 UN, 2 DN | succès | échec  | échec  | [scenario4](docs/cassandra/scenario4.txt) |
+
+- **Scénario 3, retour du nœud** : les lignes écrites pendant la panne sont lues, `nodetool repair` réussit, puis la lecture ALL réussit ([sortie](docs/cassandra/scenario3.txt)).
+- **Scénario 5, cohérence des lectures** : rattrapage automatique désactivé, aucune lecture ancienne observée ([sortie](docs/cassandra/scenario5.txt)).
+- **Répartition d'une clé** : `nodetool getendpoints` montre que `s1-ONE` est sur les 3 nœuds.
+
+Limite : les trois nœuds tournent sur une seule machine physique.
+
+À lancer dans l'ordre. Attendre que les pods soient prêts après chaque `scale`. Les commandes `tee` remplacent les sorties déjà enregistrées dans `docs/cassandra/`.
+
+Les captures ci-dessous viennent d'une seconde exécution, le 04/12 vers 23 h, sans réécrire les fichiers de sortie. Les fichiers `scenario*.txt` contiennent la première exécution : les dates et les adresses IP diffèrent.
+
+Scénario 1 :
+
+```powershell
+kubectl exec -n urban-mobility cassandra-0 -- nodetool status
+& "C:\Program Files\Git\bin\bash.exe" -c "bash database/consistency.sh 1 | tee docs/cassandra/scenario1.txt"
+```
+
+![Cassandra : scénario 1](docs/captures/cassandra-scenario1.png)
+
+*Scénario 1 : les 3 nœuds sont `UN`. Écritures et lectures réussissent avec ONE, QUORUM et ALL.*
+
+Scénario 2 :
+
+```powershell
+kubectl scale statefulset cassandra -n urban-mobility --replicas=2
+& "C:\Program Files\Git\bin\bash.exe" -c "bash database/consistency.sh 2 | tee docs/cassandra/scenario2.txt"
+```
+
+![Cassandra : scénario 2](docs/captures/cassandra-scenario2.png)
+
+*Scénario 2 : un nœud est `DN`. ONE et QUORUM réussissent, ALL échoue (3 réplicas requis, 2 disponibles).*
+
+Scénario 3 :
+
+```powershell
+kubectl scale statefulset cassandra -n urban-mobility --replicas=3
+kubectl exec -n urban-mobility cassandra-0 -- nodetool status
+kubectl exec -n urban-mobility cassandra-2 -- cqlsh -e "CONSISTENCY ONE; SELECT * FROM mobility.consistency_test WHERE id IN ('s2-ONE','s2-QUORUM');"
+kubectl exec -n urban-mobility cassandra-2 -- nodetool repair mobility consistency_test
+kubectl exec -n urban-mobility cassandra-2 -- cqlsh -e "CONSISTENCY ALL; SELECT * FROM mobility.consistency_test WHERE id IN ('s2-ONE','s2-QUORUM');"
+```
+
+![Cassandra : scénario 3](docs/captures/cassandra-scenario3.png)
+
+*Scénario 3 : le nœud est revenu (nouvelle adresse, même identifiant). Les lignes sont lues, la réparation réussit, puis la lecture ALL réussit.*
+
+Scénario 4 :
+
+```powershell
+kubectl scale statefulset cassandra -n urban-mobility --replicas=1
+& "C:\Program Files\Git\bin\bash.exe" -c "bash database/consistency.sh 4 | tee docs/cassandra/scenario4.txt"
+```
+
+![Cassandra : scénario 4](docs/captures/cassandra-scenario4.png)
+
+*Scénario 4 : deux nœuds sont `DN`. Seul ONE réussit, QUORUM et ALL échouent faute de réplicas.*
+
+Scénario 5 (ne pas oublier les deux `enablehandoff` à la fin) :
+
+```powershell
+kubectl scale statefulset cassandra -n urban-mobility --replicas=3
+kubectl exec -n urban-mobility cassandra-0 -- nodetool disablehandoff
+kubectl exec -n urban-mobility cassandra-1 -- nodetool disablehandoff
+kubectl scale statefulset cassandra -n urban-mobility --replicas=2
+kubectl exec -n urban-mobility cassandra-0 -- cqlsh -e "CONSISTENCY ONE; INSERT INTO mobility.consistency_test (id, written_at) VALUES ('s5-ONE', toTimestamp(now()));"
+kubectl exec -n urban-mobility cassandra-0 -- cqlsh -e "CONSISTENCY QUORUM; INSERT INTO mobility.consistency_test (id, written_at) VALUES ('s5-QUORUM', toTimestamp(now()));"
+kubectl scale statefulset cassandra -n urban-mobility --replicas=3
+kubectl exec -n urban-mobility cassandra-2 -- cqlsh -e "CONSISTENCY ONE; SELECT * FROM mobility.consistency_test WHERE id IN ('s5-ONE','s5-QUORUM');"
+kubectl exec -n urban-mobility cassandra-2 -- cqlsh -e "CONSISTENCY QUORUM; SELECT * FROM mobility.consistency_test WHERE id IN ('s5-ONE','s5-QUORUM');"
+kubectl exec -n urban-mobility cassandra-2 -- cqlsh -e "CONSISTENCY ONE; SELECT * FROM mobility.consistency_test WHERE id IN ('s5-ONE','s5-QUORUM');"
+kubectl exec -n urban-mobility cassandra-0 -- nodetool enablehandoff
+kubectl exec -n urban-mobility cassandra-1 -- nodetool enablehandoff
+```
+
+![Cassandra : scénario 5](docs/captures/cassandra-scenario5.png)
+
+*Scénario 5 : écritures avec un nœud arrêté et rattrapage désactivé, puis trois lectures après son retour. Les deux lignes sont renvoyées à chaque fois.*
+
+Répartition d'une clé :
+
+```powershell
+kubectl exec -n urban-mobility cassandra-0 -- nodetool getendpoints mobility consistency_test s1-ONE
+```
+
+![Cassandra : répartition des réplicas](docs/captures/cassandra-replicas.png)
+
+*`nodetool getendpoints` : la clé `s1-ONE` est stockée sur les 3 nœuds, ce qui correspond à RF = 3.*
+
+## Étape 14 : exécution dans une VM par SSH
+
+Test dans une VM Ubuntu 24.04 (Multipass), avec connexion SSH par clé et Docker seul. La VM ne reçoit que `docker-compose.yml` ; les images (tag `e098181`) viennent de Docker Hub.
+
+Commit `79883ef`.
+
+Depuis le PC (remplacer `IP`) :
+
+```powershell
+multipass start um-vm
+multipass info um-vm
+scp -i "$env:USERPROFILE\.ssh\um-vm" docker-compose.yml ubuntu@IP:/home/ubuntu/um-run/
+ssh -i "$env:USERPROFILE\.ssh\um-vm" ubuntu@IP
+```
+
+![VM : connexion SSH](docs/captures/vm-ssh.png)
+
+*Connexion SSH par clé à la VM `um-vm`, sous Ubuntu 24.04.*
+
+Dans la VM :
+
+```bash
+cd ~/um-run
+printf 'APP_DB_PASSWORD=%s\nSONAR_DB_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" > .env
+chmod 600 .env
+export IMAGE_TAG=e098181
+docker compose --profile app pull postgres cassandra api dashboard pipeline
+docker compose --profile app up -d --no-build postgres cassandra api dashboard pipeline
+docker compose --profile app ps
+curl http://localhost:8000/api/health
+```
+
+![VM : services Docker et santé de l'API](docs/captures/vm-docker-ps.png)
+
+*Dans la VM : les 5 services sont démarrés avec les images `e098181`, et l'API répond que la base est `up`.*
+
+La ligne `printf` sert à la première installation : elle remplace le fichier `.env` existant.
+
+Tunnel SSH depuis le PC, puis http://localhost:8601 (dashboard) et http://localhost:8600/docs (API) :
+
+```powershell
+ssh -i "$env:USERPROFILE\.ssh\um-vm" -L 8601:localhost:8501 -L 8600:localhost:8000 ubuntu@IP
+```
+
+![VM : dashboard par tunnel SSH](docs/captures/vm-dashboard.png)
+
+*Dashboard de la VM ouvert depuis le PC par le tunnel SSH (`localhost:8601`) : 5008 véhicules, ingestion du 04/12/2026 à 23:15.*
+
+Résultat : les cinq services démarrent, l'API répond `{"status":"ok","database":"up"}`, 4951 véhicules chargés lors du premier test, puis 5008 lors de la relance de 23 h 15.
+
+Cette VM est locale : elle ne remplace pas un serveur VPS ou cloud. Les commandes y sont lancées à la main, Jenkins ne déploie pas dans la VM.
+
+## Étape 15 : fusion dans `main`
+
+README du projet (`b478a54`), fusion de la supervision et de la documentation dans `dev` (`d92ac11`), puis de la version finale dans `main` (`cd815cc`).
+
+![Historique Git : branches et fusions](docs/captures/git-historique.png)
+
+*Graphe `git log` : le travail est fait sur des branches `feature/*`, fusionnées dans `dev`, puis `dev` dans `main` (`cd815cc`).*
+
+## Redémarrer l'environnement (installation déjà faite)
+
+```powershell
+docker desktop start
+docker compose up -d jenkins sonar-db sonarqube
+kubectl config use-context docker-desktop
+kubectl get pods -n urban-mobility
+kubectl get pods -n monitoring
+```
+
+| Service                | Adresse                                            |
+| ---------------------- | -------------------------------------------------- |
+| Dashboard (Kubernetes) | http://localhost:30501                             |
+| Prometheus             | http://localhost:30090 (`/targets`, `/alerts`) |
+| Grafana                | http://localhost:30300 (utilisateur `admin`)     |
+| Jenkins                | http://localhost:8080                              |
+| SonarQube              | http://localhost:9000                              |
+
+## Tout arrêter
+
+```powershell
+multipass stop --all
+docker compose --profile app stop
+docker desktop stop
+```
+
+Ne pas utiliser `docker compose down -v`, *Reset Kubernetes Cluster* ou `multipass delete` : les données seraient effacées.
+
+## Code externe et aide utilisée
+
+Le dossier `starter/` et le jeu `data/sample.json` viennent du starter kit. Une partie du code, des manifests et de la documentation a été rédigée avec l'aide d'un assistant IA (Claude), puis exécutée et vérifiée.
