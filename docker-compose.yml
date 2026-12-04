@@ -7,6 +7,10 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - jenkins_home:/var/jenkins_home
+      # Accès au moteur Docker (large pouvoir : projet local uniquement).
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "0"
 
   sonarqube:
     image: sonarqube:26.11.0.134175-community
