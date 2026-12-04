@@ -1,7 +1,7 @@
 from __future__ import annotations
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 import pandas as pd
 import psycopg
 from cassandra.cluster import Cluster, NoHostAvailable
@@ -11,8 +11,6 @@ from cassandra.policies import DCAwareRoundRobinPolicy
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = ROOT / "database"
-WEATHER_VALUES = ["temperature_c", "humidity_percent", "precipitation_mm",
-                  "wind_speed_kmh"]
 
 
 # Erreur de chargement dans une base.
@@ -89,24 +87,42 @@ def load_cassandra(
         values = [tuple(row[name] for name in columns) for row in rows]
         execute_concurrent_with_args(session, insert, values, concurrency=50)
     if weather:
-        columns = ["day", "snapshot_at", "observed_at", *WEATHER_VALUES]
-        record = {**weather, "day": weather["snapshot_at"].date()}
-        marks = ", ".join("?" for _ in columns)
-        insert = session.prepare(
-            f"INSERT INTO mobility.weather_history ({', '.join(columns)}) "
-            f"VALUES ({marks})"
-        )
-        session.execute(insert, tuple(record[name] for name in columns))
+        _insert_by_day(session, "weather_history", weather)
 
 
-# Charge la dernière collecte Silver dans les deux bases.
-def load_latest(directory: Path) -> None:
+# Ajoute une ligne à une table Cassandra partitionnée par jour.
+def _insert_by_day(session: Any, table: str, record: dict[str, Any]) -> None:
+    record = {"day": record["snapshot_at"].date(), **record}
+    columns = list(record)
+    marks = ", ".join("?" for _ in columns)
+    insert = session.prepare(
+        f"INSERT INTO mobility.{table} ({', '.join(columns)}) VALUES ({marks})"
+    )
+    session.execute(insert, tuple(record.values()))
+
+
+# Ajoute les indicateurs d'une collecte à l'historique PostgreSQL.
+def load_postgres_kpis(connection: Any, kpis: dict[str, Any]) -> None:
+    with connection.cursor() as cursor:
+        cursor.execute((SCHEMAS / "postgres.sql").read_text(encoding="utf-8"))
+        query = _insert_sql("kpi_history", list(kpis))
+        cursor.execute(f"{query} ON CONFLICT (snapshot_at) DO NOTHING", kpis)
+
+
+# Ajoute les indicateurs d'une collecte à l'historique Cassandra.
+def load_cassandra_kpis(session: Any, kpis: dict[str, Any]) -> None:
+    create_cassandra_schema(session)
+    _insert_by_day(session, "kpi_by_day", kpis)
+
+
+# Ouvre les deux bases et applique l'écriture prévue pour chacune.
+def _write(
+    to_postgres: Callable[[Any], None], to_cassandra: Callable[[Any], None]
+) -> None:
     load_dotenv(ROOT / ".env")
     password = os.getenv("APP_DB_PASSWORD")
     if not password:
         raise LoadError("APP_DB_PASSWORD manque dans .env")
-    df, weather = read_latest(directory)
-    rows = to_rows(df)
 
     try:
         with psycopg.connect(
@@ -115,7 +131,7 @@ def load_latest(directory: Path) -> None:
             dbname="mobility", user="mobility", password=password,
             connect_timeout=10,
         ) as connection:
-            load_postgres(connection, rows, weather)
+            to_postgres(connection)
     except psycopg.Error as exc:
         raise LoadError(f"PostgreSQL : {exc}") from exc
 
@@ -126,8 +142,27 @@ def load_latest(directory: Path) -> None:
         load_balancing_policy=DCAwareRoundRobinPolicy(local_dc="datacenter1"),
     )
     try:
-        load_cassandra(cluster.connect(), rows, weather)
+        to_cassandra(cluster.connect())
     except NoHostAvailable as exc:
         raise LoadError(f"Cassandra injoignable : {exc}") from exc
     finally:
         cluster.shutdown()
+
+
+# Charge la dernière collecte Silver dans les deux bases.
+def load_latest(directory: Path) -> None:
+    df, weather = read_latest(directory)
+    rows = to_rows(df)
+    _write(
+        lambda connection: load_postgres(connection, rows, weather),
+        lambda session: load_cassandra(session, rows, weather),
+    )
+
+
+# Charge les indicateurs Gold dans les deux bases.
+def load_kpis(kpis: dict[str, Any]) -> None:
+    record = to_rows(pd.DataFrame([kpis]))[0]
+    _write(
+        lambda connection: load_postgres_kpis(connection, record),
+        lambda session: load_cassandra_kpis(session, record),
+    )
