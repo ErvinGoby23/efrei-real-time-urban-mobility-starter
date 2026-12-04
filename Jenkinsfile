@@ -32,7 +32,7 @@ pipeline {
                     rm -rf reports
                     .venv/bin/python -m pytest \
                         --junitxml=reports/junit.xml \
-                        --cov=data_pipeline --cov=backend --cov=frontend --cov=starter \
+                        --cov=. \
                         --cov-report=term \
                         --cov-report=xml:reports/coverage.xml \
                         --cov-fail-under=80
