@@ -9,7 +9,7 @@ services:
       - jenkins_home:/var/jenkins_home
 
   sonarqube:
-    image: sonarqube:community
+    image: sonarqube:26.11.0.134175-community
     depends_on:
       sonar-db:
         condition: service_healthy
