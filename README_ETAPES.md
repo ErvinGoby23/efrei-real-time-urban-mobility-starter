@@ -472,7 +472,7 @@ kubectl exec -n urban-mobility cassandra-1 -- nodetool enablehandoff
 
 ![Cassandra : scénario 5](docs/captures/cassandra-scenario5.png)
 
-*Scénario 5 : écritures avec un nœud arrêté et rattrapage désactivé, puis trois lectures après son retour. Les deux lignes sont renvoyées à chaque fois.*
+*Scénario 5 : écritures avec un nœud arrêté et rattrapage désactivé, puis trois lectures après son retour. Les deux lignes sont renvoyées à chaque fois. La désactivation précède le début de la capture, qui montre la réactivation à la fin.*
 
 Répartition d'une clé :
 
@@ -542,7 +542,7 @@ README du projet (`b478a54`), fusion de la supervision et de la documentation da
 
 ![Historique Git : branches et fusions](docs/captures/git-historique.png)
 
-*Graphe `git log` : le travail est fait sur des branches `feature/*`, fusionnées dans `dev`, puis `dev` dans `main` (`cd815cc`).*
+*Graphe `git log` : le travail passe pour l'essentiel par des branches `feature/*`, fusionnées dans `dev`, puis `dev` dans `main` (`cd815cc`).*
 
 ## Redémarrer l'environnement (installation déjà faite)
 
