@@ -4,6 +4,82 @@
 
 Ce document retrace ce qui a été fait, dans l'ordre de l'historique Git (travail du 04/12/2026). La présentation technique complète est dans le [README principal](README.md).
 
+## Présentation du projet
+
+Plateforme de suivi des véhicules Dott en libre-service à Paris : collecte (Dott GBFS et météo Open-Meteo), traitement, stockage, API, tableau de bord, chaîne CI/CD, Kubernetes et supervision.
+
+## Architecture technique
+
+```text
+Dott GBFS + Open-Meteo
+        |
+   Pipeline (Bronze -> Silver -> Gold), toutes les 5 minutes
+        |                         |
+   PostgreSQL                 Cassandra (3 nœuds, RF=3)
+   état courant, KPI          historique des collectes
+        |
+   API FastAPI  ->  Dashboard Streamlit
+
+GitHub (dev) -> Jenkins -> tests -> SonarQube -> images Docker -> Docker Hub -> Kubernetes
+Kubernetes   -> kube-state-metrics + kubelet -> Prometheus -> Grafana
+```
+
+## Choix technologiques
+
+| Domaine | Choix |
+|---|---|
+| Collecte et ETL | Python, Pandas, Parquet |
+| Stockage | PostgreSQL 16, Cassandra 5.0.9 |
+| API et dashboard | FastAPI, Streamlit |
+| CI/CD et qualité | Jenkins, pytest, SonarQube |
+| Conteneurs | Docker, Docker Compose, Docker Hub |
+| Orchestration | Kubernetes (Docker Desktop, kubeadm) |
+| Supervision | Prometheus, Grafana |
+
+## Organisation du dépôt
+
+| Dossier ou fichier | Contenu |
+|---|---|
+| `data_pipeline/` | pipeline Bronze, Silver, Gold et chargement |
+| `backend/` | API FastAPI |
+| `frontend/` | dashboard Streamlit |
+| `database/` | schémas PostgreSQL et Cassandra, script de test de cohérence |
+| `tests/` | tests automatisés |
+| `ci/jenkins/` | image Jenkins |
+| `Jenkinsfile`, `sonar-project.properties` | pipeline CI/CD et périmètre SonarQube |
+| `docker-compose.yml` | lancement des composants avec Docker |
+| `k8s/` | manifests Kubernetes |
+| `monitoring/` | Prometheus, kube-state-metrics, Grafana |
+| `docs/` | captures, protocole et résultats Cassandra |
+| `starter/` | clients API issus du starter kit |
+
+## Prérequis et installation
+
+- Git (avec Git Bash) ;
+- Docker Desktop, avec Kubernetes activé (méthode kubeadm) ;
+- Python 3 (les images utilisent Python 3.11) ;
+- Multipass, uniquement pour l'étape 14.
+
+```powershell
+git clone https://github.com/ErvinGoby23/efrei-real-time-urban-mobility-starter.git
+cd efrei-real-time-urban-mobility-starter
+python -m venv C:\venvs\um
+C:\venvs\um\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env   # puis renseigner les mots de passe
+```
+
+Les mots de passe restent dans `.env`, qui n'est pas versionné.
+
+| Variable | Rôle |
+|---|---|
+| `APP_DB_PASSWORD` | mot de passe PostgreSQL (secret) |
+| `SONAR_DB_PASSWORD` | mot de passe de la base SonarQube (secret) |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | adresse de PostgreSQL |
+| `CASSANDRA_HOST`, `CASSANDRA_PORT` | adresse de Cassandra |
+| `API_URL` | adresse de l'API pour le dashboard |
+| `LOG_LEVEL` | niveau de logs |
+
 ## Sommaire
 
 0. Point de départ
@@ -72,6 +148,21 @@ C:\venvs\um\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m pytest --cov=. --cov-fail-under=80
 ```
+
+### Ce que vérifient les tests
+
+| Fichier | Ce qui est testé |
+|---|---|
+| `test_dott_api.py`, `test_weather_api.py` | clients des API, structure de réponse invalide, météo absente |
+| `test_bronze.py` | enregistrement des données brutes, avec ou sans météo |
+| `test_silver.py`, `test_silver_files.py` | unités, lignes inutilisables, valeurs invalides, doublons, seuils de batterie, fraîcheur, fichiers Silver |
+| `test_gold.py` | calcul des indicateurs, données vides, base indisponible |
+| `test_load.py` | chargement dans PostgreSQL et Cassandra, bases indisponibles |
+| `test_run.py`, `test_logs.py` | exécution complète du pipeline, signalement des échecs, répétition, niveau de logs |
+| `test_api.py` | santé, filtres, paramètres refusés, données absentes, erreur de base (503) |
+| `test_dashboard.py` | appels à l'API, filtres, couleurs de la carte, fiche détaillée, page sans données ou en erreur |
+
+98 tests au total, couverture 95,5 %. La couverture porte sur `data_pipeline`, `backend`, `frontend` et `starter` ; `starter/main.py`, script de démonstration, est exclu de la couverture SonarQube.
 
 ![Jenkins : configuration du job](docs/captures/jenkins-job.png)
 
@@ -251,6 +342,19 @@ Le cahier des charges prévoit un VPS ou un cloud : le cluster est resté local 
 
 Commit `8f018a0` (manifests, Cassandra RF=3 et test de cohérence).
 
+| Manifest | Contenu |
+|---|---|
+| [k8s/namespace.yaml](k8s/namespace.yaml) | namespace `urban-mobility` |
+| [k8s/config.yaml](k8s/config.yaml) | ConfigMap `app-config` |
+| [k8s/postgres.yaml](k8s/postgres.yaml) | Service et StatefulSet PostgreSQL |
+| [k8s/cassandra.yaml](k8s/cassandra.yaml) | Service headless et StatefulSet Cassandra |
+| [k8s/api.yaml](k8s/api.yaml) | Service et Deployment de l'API |
+| [k8s/dashboard.yaml](k8s/dashboard.yaml) | Service et Deployment du dashboard |
+| [k8s/pipeline.yaml](k8s/pipeline.yaml) | volume et Deployment du pipeline |
+| [k8s/jenkins-rbac.yaml](k8s/jenkins-rbac.yaml) | compte, jeton et droits limités de Jenkins |
+
+Procédure de première installation :
+
 ```powershell
 kubectl apply -f k8s/namespace.yaml -f k8s/config.yaml
 $s = Read-Host "Mot de passe PostgreSQL" -AsSecureString
@@ -333,6 +437,20 @@ Commit `786d296`, fusion `e098181`.
 | Deploiement            | applique les manifests avec le nouveau tag |
 | Verification           | attend les rollouts et teste le dashboard  |
 
+### Configuration requise dans Jenkins
+
+Aucune valeur secrète n'est dans Git.
+
+| Élément | Type | Usage |
+|---|---|---|
+| `sonar-token` | credential | token d'accès à SonarQube |
+| `dockerhub` | credential identifiant et token | publication des images |
+| `kubeconfig` | credential fichier secret | déploiement, avec le compte limité de `k8s/jenkins-rbac.yaml` |
+| `sonarqube` | serveur SonarQube | analyse et Quality Gate |
+| `sonar-scanner` | outil SonarQube Scanner | analyse du code |
+
+Le fichier `kubeconfig` utilise le jeton du Secret `jenkins-token`, le serveur `https://host.docker.internal:6443` et `tls-server-name: kubernetes.docker.internal`.
+
 Build du commit `d92ac11` : **SUCCESS**, déclenché par un changement Git. 98 tests. Journal complet : [docs/captures/jenkins-build-d92ac11.txt](docs/captures/jenkins-build-d92ac11.txt).
 
 ![Jenkins : fin du pipeline](docs/captures/jenkins-fin-pipeline.png)
@@ -359,6 +477,31 @@ kubectl apply -f monitoring/grafana.yaml
 ```
 
 Prometheus : http://localhost:30090. Grafana : http://localhost:30300.
+
+### Accès et lecture
+
+**Prometheus** (http://localhost:30090) : la page `/targets` montre les sources collectées toutes les 15 secondes. `UP` signifie que la collecte fonctionne. La page `/alerts` montre l'état des règles : `inactive` (condition non remplie), `pending` (remplie depuis moins que la durée prévue), `firing` (alerte active).
+
+| Cible | Mesures |
+|---|---|
+| `prometheus` | Prometheus lui-même |
+| `kube-state-metrics` | état des pods, réplicas et redémarrages |
+| `kubelet-ressources` | CPU et mémoire |
+
+**Grafana** (http://localhost:30300, utilisateur `admin`, mot de passe choisi à la création du secret `grafana-admin`) : tableau de bord *Urban Mobility - Supervision technique*.
+
+| Panneau | Lecture |
+|---|---|
+| Nœuds Cassandra prêts | 3 attendus |
+| Pods prêts | nombre de pods prêts dans `urban-mobility` |
+| Pods indisponibles | 0 en fonctionnement normal |
+| Alertes actives | 0 en fonctionnement normal |
+| Disponibilité par pod | 1 = prêt, 0 = non prêt |
+| Réplicas disponibles par service | une baisse signale une perte de réplica |
+| CPU par pod | consommation en cœurs |
+| Mémoire par pod | mémoire utilisée |
+| Mémoire utilisée / limite | l'alerte `MemoireElevee` se déclenche au-delà de 90 % |
+| Redémarrages des conteneurs | une hausse signale un conteneur instable |
 
 ![Prometheus : 3 cibles UP](docs/captures/prometheus-targets.png)
 
@@ -389,6 +532,19 @@ kubectl get pods,services -n monitoring
 ## Étape 13 : Cassandra, réplication et cohérence
 
 3 nœuds, RF = 3. Détail des commandes et interprétations : [docs/cassandra/README.md](docs/cassandra/README.md). Commit de la documentation : `b098e88`.
+
+| Configuration | Valeur |
+|---|---|
+| Déploiement | StatefulSet `cassandra`, 3 réplicas, image `cassandra:5.0.9` |
+| Découverte | Service headless `cassandra`, seed `cassandra-0` |
+| Stockage | un volume persistant de 2 Gi par pod |
+| Topologie | `datacenter1`, `rack1` (`GossipingPropertyFileSnitch`) |
+| Keyspace | `mobility`, `NetworkTopologyStrategy`, `datacenter1: 3` (RF=3) |
+| Table de test | `mobility.consistency_test` |
+
+Le facteur de réplication (RF) est le nombre de copies de chaque donnée. Le niveau de cohérence est le nombre de réplicas qui doivent répondre : 1 pour ONE, 2 pour QUORUM, 3 pour ALL.
+
+**Protocole** : écrire et lire à chaque niveau, sur le cluster sain puis après avoir arrêté un ou deux nœuds en réduisant le nombre de réplicas du StatefulSet (les volumes sont conservés).
 
 | Scénario                | Nœuds     | ONE     | QUORUM  | ALL     | Sortie                                   |
 | ------------------------ | ---------- | ------- | ------- | ------- | ---------------------------------------- |
