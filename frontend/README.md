@@ -16,7 +16,7 @@ Technologies recommandées :
 ### Installation
 
 ```bash
-pip install -r frontend/requirements-python.txt
+pip install -r frontend/requirements.txt
 ```
 
 ### Démarrage

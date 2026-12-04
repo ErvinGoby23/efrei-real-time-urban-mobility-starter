@@ -70,6 +70,56 @@ services:
       retries: 20
       start_period: 60s
 
+  # Application conteneurisée : docker compose --profile app up -d --build
+  api:
+    profiles: [app]
+    image: ervin23/urban-mobility-api:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dashboard:
+    profiles: [app]
+    image: ervin23/urban-mobility-dashboard:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      - api
+
+  pipeline:
+    profiles: [app]
+    image: ervin23/urban-mobility-pipeline:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: data_pipeline/Dockerfile
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      CASSANDRA_HOST: cassandra
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - pipeline_data:/app/data
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+
 volumes:
   jenkins_home:
   sonar_data:
@@ -77,3 +127,4 @@ volumes:
   sonar_db:
   app_db:
   cassandra_data:
+  pipeline_data:
