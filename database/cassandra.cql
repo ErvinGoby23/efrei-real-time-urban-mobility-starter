@@ -31,3 +31,18 @@ CREATE TABLE IF NOT EXISTS mobility.weather_history (
     observed_at      timestamp,
     PRIMARY KEY ((day), snapshot_at)
 ) WITH CLUSTERING ORDER BY (snapshot_at DESC);
+
+-- Indicateurs par jour : permet les requêtes sur une période.
+CREATE TABLE IF NOT EXISTS mobility.kpi_by_day (
+    day                 date,
+    snapshot_at         timestamp,
+    total_vehicles      int,
+    available_vehicles  int,
+    disabled_vehicles   int,
+    reserved_vehicles   int,
+    critical_vehicles   int,
+    stale_vehicles      int,
+    avg_battery_percent double,
+    avg_range_km        double,
+    PRIMARY KEY ((day), snapshot_at)
+) WITH CLUSTERING ORDER BY (snapshot_at DESC);

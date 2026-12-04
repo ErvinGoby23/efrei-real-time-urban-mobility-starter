@@ -5,7 +5,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from data_pipeline.bronze import DATA_DIR, ingest
-from data_pipeline.load import LoadError, load_latest
+from data_pipeline.gold import process_latest as build_kpis
+from data_pipeline.load import LoadError, load_kpis, load_latest
 from data_pipeline.logs import setup_logging
 from data_pipeline.silver import process_latest
 from starter.api.dott_api import GBFSError
@@ -28,6 +29,7 @@ def run_once(directory: Path) -> int:
 
     try:
         load_latest(directory)
+        load_kpis(build_kpis(directory))
     except LoadError as exc:
         logger.error("Chargement impossible : %s", exc)
         return 1

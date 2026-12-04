@@ -24,3 +24,16 @@ CREATE TABLE IF NOT EXISTS weather_current (
     observed_at      timestamptz,
     snapshot_at      timestamptz PRIMARY KEY
 );
+
+-- Indicateurs de chaque collecte, pour les courbes d'évolution.
+CREATE TABLE IF NOT EXISTS kpi_history (
+    snapshot_at         timestamptz PRIMARY KEY,
+    total_vehicles      integer NOT NULL,
+    available_vehicles  integer NOT NULL,
+    disabled_vehicles   integer NOT NULL,
+    reserved_vehicles   integer NOT NULL,
+    critical_vehicles   integer NOT NULL,
+    stale_vehicles      integer NOT NULL,
+    avg_battery_percent double precision,
+    avg_range_km        double precision
+);

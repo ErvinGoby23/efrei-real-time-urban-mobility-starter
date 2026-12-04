@@ -16,6 +16,8 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(run, "ingest", lambda directory, at: None)
     monkeypatch.setattr(run, "process_latest", lambda directory: 3)
     monkeypatch.setattr(run, "load_latest", lambda directory: None)
+    monkeypatch.setattr(run, "build_kpis", lambda directory: {})
+    monkeypatch.setattr(run, "load_kpis", lambda kpis: None)
     return monkeypatch
 
 

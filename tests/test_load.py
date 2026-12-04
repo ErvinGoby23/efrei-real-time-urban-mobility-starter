@@ -105,3 +105,17 @@ def test_cassandra_down(fake_databases, silver_dir):
     cluster.connect.side_effect = NoHostAvailable("arrêtée", {})
     with pytest.raises(load.LoadError):
         load.load_latest(silver_dir)
+
+
+def test_load_kpis_writes_both_histories(fake_databases):
+    postgres, cluster = fake_databases
+    kpis = {"snapshot_at": NOW, "total_vehicles": 1, "avg_range_km": None}
+
+    load.load_kpis(kpis)
+
+    connection = postgres.return_value.__enter__.return_value
+    cursor = connection.cursor.return_value.__enter__.return_value
+    assert "kpi_history" in cursor.execute.call_args.args[0]
+    session = cluster.return_value.connect.return_value
+    assert "kpi_by_day" in session.prepare.call_args.args[0]
+    assert session.execute.call_args.args[1][0] == NOW.date()
