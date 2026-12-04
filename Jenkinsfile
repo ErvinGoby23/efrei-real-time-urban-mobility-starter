@@ -58,6 +58,35 @@ pipeline {
                 }
             }
         }
+
+        stage('Build Docker') {
+            steps {
+                sh '''
+                    TAG=$(git rev-parse --short=7 HEAD)
+                    for item in api:backend dashboard:frontend pipeline:data_pipeline; do
+                        docker build -t "ervin23/urban-mobility-${item%:*}:$TAG" -f "${item#*:}/Dockerfile" .
+                    done
+                '''
+            }
+        }
+
+        stage('Publication Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                        usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
+                    sh '''
+                        set +x
+                        export DOCKER_CONFIG=$(mktemp -d)
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+                        TAG=$(git rev-parse --short=7 HEAD)
+                        for name in api dashboard pipeline; do
+                            docker push "ervin23/urban-mobility-$name:$TAG"
+                        done
+                    '''
+                }
+            }
+        }
     }
 
     post {
