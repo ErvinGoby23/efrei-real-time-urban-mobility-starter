@@ -9,7 +9,7 @@ spec:
     app: api
   ports:
     - port: 8000
----
+
 # API FastAPI en deux copies.
 apiVersion: apps/v1
 kind: Deployment

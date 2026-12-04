@@ -11,7 +11,7 @@ spec:
   ports:
     - port: 8501
       nodePort: 30501
----
+
 # Tableau de bord Streamlit.
 apiVersion: apps/v1
 kind: Deployment

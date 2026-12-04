@@ -4,7 +4,7 @@ kind: ServiceAccount
 metadata:
   name: jenkins
   namespace: urban-mobility
----
+
 # Jeton de connexion du compte, créé par Kubernetes.
 apiVersion: v1
 kind: Secret
@@ -14,7 +14,7 @@ metadata:
   annotations:
     kubernetes.io/service-account.name: jenkins
 type: kubernetes.io/service-account-token
----
+
 # Droits nécessaires pour déployer et vérifier.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -37,7 +37,7 @@ rules:
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
     verbs: ["get", "list", "watch"]
----
+
 # Attribue ces droits au compte Jenkins.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

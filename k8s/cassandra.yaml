@@ -14,7 +14,7 @@ spec:
       port: 9042
     - name: internode
       port: 7000
----
+
 # Cluster de trois nœuds Cassandra, avec un disque par pod.
 apiVersion: apps/v1
 kind: StatefulSet
