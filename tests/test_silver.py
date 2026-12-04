@@ -1,8 +1,6 @@
 from datetime import datetime, timezone
-
 import pytest
-
-from data_pipeline.transform import OUTPUT_COLUMNS, battery_level, transform_vehicles
+from data_pipeline.silver import OUTPUT_COLUMNS, battery_level, transform_vehicles
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=timezone.utc)
 TS = int(NOW.timestamp()) - 60

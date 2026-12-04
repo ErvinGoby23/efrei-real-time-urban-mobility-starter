@@ -36,8 +36,44 @@ services:
       interval: 5s
       retries: 20
 
+  # Base des données courantes et des indicateurs.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mobility
+      POSTGRES_DB: mobility
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?definir APP_DB_PASSWORD dans .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - app_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mobility -d mobility"]
+      interval: 5s
+      retries: 20
+
+  # Base de l'historique des snapshots.
+  cassandra:
+    image: cassandra:5.0.9
+    environment:
+      CASSANDRA_CLUSTER_NAME: urban-mobility
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "127.0.0.1:9042:9042"
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
 volumes:
   jenkins_home:
   sonar_data:
   sonar_extensions:
   sonar_db:
+  app_db:
+  cassandra_data:
