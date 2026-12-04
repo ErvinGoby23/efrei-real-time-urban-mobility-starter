@@ -87,6 +87,35 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploiement') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        TAG=$(git rev-parse --short=7 HEAD)
+                        kubectl apply -f k8s/config.yaml -f k8s/postgres.yaml -f k8s/cassandra.yaml
+                        for name in api dashboard pipeline; do
+                            sed "s|\\(urban-mobility-$name\\):[a-z0-9]*|\\1:$TAG|" "k8s/$name.yaml" | kubectl apply -f -
+                        done
+                    '''
+                }
+            }
+        }
+
+        stage('Verification') {
+            steps {
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    sh '''
+                        for item in statefulset/postgres statefulset/cassandra deployment/api deployment/dashboard deployment/pipeline; do
+                            kubectl rollout status "$item" -n urban-mobility --timeout=600s
+                        done
+                        kubectl get pods,services,endpointslices -n urban-mobility -o wide
+                        curl --fail --silent --show-error --retry 5 --retry-all-errors \\
+                            http://host.docker.internal:30501/_stcore/health
+                    '''
+                }
+            }
+        }
     }
 
     post {
