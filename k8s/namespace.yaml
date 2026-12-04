@@ -1,0 +1,5 @@
+# Espace qui regroupe toutes les ressources du projet.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: urban-mobility

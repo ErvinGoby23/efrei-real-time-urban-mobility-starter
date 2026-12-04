@@ -1,0 +1,43 @@
+### Scénario 1 - Fri, Dec  4, 2026  8:57:17 PM
+Datacenter: datacenter1
+=======================
+Status=Up/Down
+|/ State=Normal/Leaving/Joining/Moving
+--  Address   Load      Tokens  Owns (effective)  Host ID                               Rack 
+UN  10.1.0.8  2.35 MiB  16      100.0%            37f1bf7c-0797-4603-bfb5-3525aa8189e5  rack1
+UN  10.1.0.7  2.32 MiB  16      100.0%            d551233f-0ddc-46f6-90c8-10b778b703fc  rack1
+UN  10.1.0.9  2.33 MiB  16      100.0%            35a39514-0050-4402-86d5-ad4db71a9124  rack1
+
+=== ONE : écriture de s1-ONE
+Consistency level set to ONE.
+code retour : succès
+=== ONE : lecture de s1-ONE
+Consistency level set to ONE.
+
+ id     | written_at
+--------+---------------------------------
+ s1-ONE | 2026-12-04 19:57:19.296000+0000
+
+(1 rows)
+=== QUORUM : écriture de s1-QUORUM
+Consistency level set to QUORUM.
+code retour : succès
+=== QUORUM : lecture de s1-QUORUM
+Consistency level set to QUORUM.
+
+ id        | written_at
+-----------+---------------------------------
+ s1-QUORUM | 2026-12-04 19:57:20.948000+0000
+
+(1 rows)
+=== ALL : écriture de s1-ALL
+Consistency level set to ALL.
+code retour : succès
+=== ALL : lecture de s1-ALL
+Consistency level set to ALL.
+
+ id     | written_at
+--------+---------------------------------
+ s1-ALL | 2026-12-04 19:57:22.378000+0000
+
+(1 rows)

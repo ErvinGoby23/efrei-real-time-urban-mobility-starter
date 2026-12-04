@@ -1,3 +1,5 @@
 [run]
 omit =
     starter/main.py
+    tests/*
+    .venv/*

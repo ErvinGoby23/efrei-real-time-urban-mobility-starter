@@ -1,0 +1,57 @@
+# Accès au dashboard depuis le navigateur, sur le port 30501.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+  namespace: urban-mobility
+spec:
+  type: NodePort
+  selector:
+    app: dashboard
+  ports:
+    - port: 8501
+      nodePort: 30501
+
+# Tableau de bord Streamlit.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  namespace: urban-mobility
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dashboard
+  template:
+    metadata:
+      labels:
+        app: dashboard
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: dashboard
+          image: ervin23/urban-mobility-dashboard:aa25a19
+          ports:
+            - containerPort: 8501
+          envFrom:
+            - configMapRef:
+                name: app-config
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: 8501
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi

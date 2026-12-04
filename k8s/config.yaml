@@ -1,0 +1,13 @@
+# Réglages non sensibles partagés par les applications.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: urban-mobility
+data:
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  CASSANDRA_HOST: cassandra
+  CASSANDRA_PORT: "9042"
+  API_URL: http://api:8000
+  LOG_LEVEL: INFO
