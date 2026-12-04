@@ -1,0 +1,69 @@
+# Disque qui conserve les fichiers Bronze, Silver et Gold.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pipeline-data
+  namespace: urban-mobility
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+# Collecte toutes les cinq minutes, en un seul exemplaire.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pipeline
+  namespace: urban-mobility
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pipeline
+  template:
+    metadata:
+      labels:
+        app: pipeline
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: pipeline
+          image: ervin23/urban-mobility-pipeline:aa25a19
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: APP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: APP_DB_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "find /app/data/gold -type f -mmin -15 | grep -q ."]
+            periodSeconds: 30
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "find /app/data/gold -type f -mmin -15 | grep -q ."]
+            initialDelaySeconds: 600
+            periodSeconds: 60
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pipeline-data
