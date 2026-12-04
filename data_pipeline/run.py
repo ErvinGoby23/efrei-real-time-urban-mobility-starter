@@ -16,6 +16,7 @@ def main() -> int:
     df = transform_vehicles(raw, datetime.now(timezone.utc))
     print(f"Reçus : {len(raw)} | conservés : {len(df)}")
     print(f"Disponibles : {int(df['is_available'].sum())}")
+    print(f"Remontées anciennes : {int(df['is_stale'].sum())}")
     print(f"Batterie moyenne : {df['battery_percent'].mean():.1f} %")
     print(df["battery_level"].value_counts().to_string())
     return 0

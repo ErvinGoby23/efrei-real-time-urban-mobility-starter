@@ -13,6 +13,8 @@ LON_MIN, LON_MAX = 2.0, 2.7
 CRITICAL_BELOW = 20.0
 LOW_BELOW = 40.0
 CLOCK_TOLERANCE = timedelta(minutes=5)
+STALE_AFTER = timedelta(hours=24)
+MAX_RANGE_KM = 150.0
 
 SOURCE_COLUMNS = [
     "bike_id", "vehicle_type_id", "lat", "lon", "current_fuel_percent",
@@ -21,7 +23,7 @@ SOURCE_COLUMNS = [
 OUTPUT_COLUMNS = [
     "bike_id", "vehicle_type_id", "lat", "lon", "battery_percent",
     "range_km", "is_disabled", "is_reserved", "is_available",
-    "battery_level", "last_reported", "snapshot_at",
+    "battery_level", "last_reported", "is_stale", "snapshot_at",
 ]
 
 
@@ -62,7 +64,8 @@ def transform_vehicles(
     fuel = df["current_fuel_percent"]
     df["battery_percent"] = (fuel.where(fuel.between(0, 1)) * 100).round(1)
     meters = df["current_range_meters"]
-    df["range_km"] = (meters.where(meters >= 0) / 1000).round(2)
+    valid_meters = meters.where(meters.between(0, MAX_RANGE_KM * 1000))
+    df["range_km"] = (valid_meters / 1000).round(2)
 
     # Dates : timestamp Unix vers UTC ; une date dans le futur est rejetée.
     reported = pd.to_datetime(
@@ -70,6 +73,8 @@ def transform_vehicles(
         unit="s", utc=True, errors="coerce",
     )
     df["last_reported"] = reported.where(reported <= snapshot_at + CLOCK_TOLERANCE)
+    # Fraîcheur : remontée trop ancienne ou date inconnue.
+    df["is_stale"] = ~(df["last_reported"] >= snapshot_at - STALE_AFTER)
     df["snapshot_at"] = pd.Timestamp(snapshot_at).tz_convert("UTC")
 
     # Doublons : on garde la remontée la plus récente.

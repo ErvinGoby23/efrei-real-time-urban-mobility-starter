@@ -81,3 +81,14 @@ def test_empty_input_keeps_schema(raw):
     df = transform_vehicles(raw, NOW)
     assert df.empty
     assert list(df.columns) == OUTPUT_COLUMNS
+
+
+def test_range_above_cap_is_unknown():
+    assert one(current_range_meters=900_000).isna()["range_km"]
+
+
+@pytest.mark.parametrize("ts, stale", [
+    (TS, False), (TS - 2 * 86400, True), (None, True),
+])
+def test_freshness(ts, stale):
+    assert bool(one(last_reported=ts)["is_stale"]) is stale
