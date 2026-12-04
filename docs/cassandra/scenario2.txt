@@ -1,0 +1,42 @@
+### Scénario 2 - Fri, Dec  4, 2026  8:58:26 PM
+Datacenter: datacenter1
+=======================
+Status=Up/Down
+|/ State=Normal/Leaving/Joining/Moving
+--  Address   Load      Tokens  Owns (effective)  Host ID                               Rack 
+UN  10.1.0.8  2.35 MiB  16      100.0%            37f1bf7c-0797-4603-bfb5-3525aa8189e5  rack1
+UN  10.1.0.7  2.32 MiB  16      100.0%            d551233f-0ddc-46f6-90c8-10b778b703fc  rack1
+DN  10.1.0.9  2.33 MiB  16      100.0%            35a39514-0050-4402-86d5-ad4db71a9124  rack1
+
+=== ONE : écriture de s2-ONE
+Consistency level set to ONE.
+code retour : succès
+=== ONE : lecture de s2-ONE
+Consistency level set to ONE.
+
+ id     | written_at
+--------+---------------------------------
+ s2-ONE | 2026-12-04 19:58:28.062000+0000
+
+(1 rows)
+=== QUORUM : écriture de s2-QUORUM
+Consistency level set to QUORUM.
+code retour : succès
+=== QUORUM : lecture de s2-QUORUM
+Consistency level set to QUORUM.
+
+ id        | written_at
+-----------+---------------------------------
+ s2-QUORUM | 2026-12-04 19:58:30.181000+0000
+
+(1 rows)
+=== ALL : écriture de s2-ALL
+Consistency level set to ALL.
+<stdin>:1:NoHostAvailable: ('Unable to complete the operation against any hosts', {<Host: 127.0.0.1:9042 datacenter1>: Unavailable('Error from server: code=1000 [Unavailable exception] message="Cannot achieve consistency level ALL" info={\'consistency\': \'ALL\', \'required_replicas\': 3, \'alive_replicas\': 2}')})
+command terminated with exit code 2
+code retour : échec
+=== ALL : lecture de s2-ALL
+<stdin>:1:NoHostAvailable: ('Unable to complete the operation against any hosts', {<Host: 127.0.0.1:9042 datacenter1>: Unavailable('Error from server: code=1000 [Unavailable exception] message="Cannot achieve consistency level ALL" info={\'consistency\': \'ALL\', \'required_replicas\': 3, \'alive_replicas\': 2}')})
+Consistency level set to ALL.
+command terminated with exit code 2
+code retour : échec

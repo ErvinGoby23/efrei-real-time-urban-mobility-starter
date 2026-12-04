@@ -9,7 +9,7 @@ spec:
   resources:
     requests:
       storage: 2Gi
----
+
 # Collecte toutes les cinq minutes, en un seul exemplaire.
 apiVersion: apps/v1
 kind: Deployment

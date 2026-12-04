@@ -1,0 +1,152 @@
+# Compte de Prometheus.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+
+# Lecture des nœuds et des mesures de ressources du kubelet.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: urban-mobility-prometheus
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes/metrics"]
+    verbs: ["get"]
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: urban-mobility-prometheus
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: monitoring
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: urban-mobility-prometheus
+
+# Cibles à collecter et règles d'alerte.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    rule_files:
+      - /etc/prometheus/alerts.yml
+    scrape_configs:
+      - job_name: prometheus
+        static_configs:
+          - targets: ["localhost:9090"]
+      - job_name: kube-state-metrics
+        static_configs:
+          - targets: ["kube-state-metrics:8080"]
+      - job_name: kubelet-ressources
+        scheme: https
+        metrics_path: /metrics/resource
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          # Le certificat du kubelet local est auto-signé.
+          insecure_skip_verify: true
+        kubernetes_sd_configs:
+          - role: node
+  alerts.yml: |
+    groups:
+      - name: urban-mobility
+        rules:
+          - alert: PodIndisponible
+            expr: kube_pod_status_ready{namespace="urban-mobility", condition="true"} == 0
+            for: 1m
+            annotations:
+              summary: "Le pod {{ $labels.pod }} n'est pas prêt"
+          - alert: CassandraInjoignable
+            expr: kube_statefulset_status_replicas_ready{namespace="urban-mobility", statefulset="cassandra"} < 3
+            for: 1m
+            annotations:
+              summary: "Moins de 3 nœuds Cassandra prêts"
+          - alert: MemoireElevee
+            expr: |
+              sum by (pod, container) (container_memory_working_set_bytes{namespace="urban-mobility"})
+              / sum by (pod, container) (kube_pod_container_resource_limits{namespace="urban-mobility", resource="memory"})
+              > 0.9
+            for: 5m
+            annotations:
+              summary: "Mémoire au-dessus de 90 % de la limite pour {{ $labels.pod }}"
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  type: NodePort
+  selector:
+    app: prometheus
+  ports:
+    - port: 9090
+      nodePort: 30090
+
+# Serveur Prometheus.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      serviceAccountName: prometheus
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.13.5
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=3d
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+          livenessProbe:
+            httpGet:
+              path: /-/healthy
+              port: 9090
+            initialDelaySeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+            - name: data
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config
+        - name: data
+          emptyDir: {}

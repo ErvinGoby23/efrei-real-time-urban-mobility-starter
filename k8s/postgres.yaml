@@ -9,7 +9,7 @@ spec:
     app: postgres
   ports:
     - port: 5432
----
+
 # Base PostgreSQL avec un disque persistant.
 apiVersion: apps/v1
 kind: StatefulSet
