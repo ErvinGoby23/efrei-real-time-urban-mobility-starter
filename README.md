@@ -127,8 +127,6 @@ cd "C:\Users\ervin\Documents\efrei\master2\intriduction_integratrion_et_deploime
 
 Nettoyage et normalisation des véhicules, puis règles de fraîcheur des remontées et plafond d'autonomie.
 
-Commits : `2c119e2`, `46bd82a`.
-
 Règles retenues dans la version finale :
 
 - zone : latitude 48.6 à 49.1, longitude 2.0 à 2.7 ;
@@ -141,8 +139,6 @@ Règles retenues dans la version finale :
 ## Étape 2 : Jenkins, tests et couverture
 
 Jenkins a été mis en place tôt, avec un `docker-compose.yml` propre au projet et une image dans `ci/jenkins/`. GitHub Actions a été abandonné.
-
-Commit `7814bda`, fusion `5d7d096`.
 
 ```powershell
 docker compose up -d jenkins
@@ -185,8 +181,6 @@ python -m pytest --cov=. --cov-fail-under=80
 
 Ajout de l'analyse SonarQube et du Quality Gate, avec une version de SonarQube figée.
 
-Commits `6aab48b`, `810808d`, fusion `dfc5676`.
-
 ```powershell
 docker compose up -d jenkins sonar-db sonarqube
 ```
@@ -212,8 +206,6 @@ Architecture en médaillons :
 
 Le pipeline peut être répété à intervalle régulier et écrit des logs.
 
-Commit `c83ca33`, fusion `7acec31`.
-
 Un échec météo n'est pas bloquant. En cas d'échec Dott, les bases ne sont pas modifiées.
 
 Lancer le pipeline en Python (bases dans Docker, mots de passe lus dans `.env`). Si les conteneurs de l'application tournent, les arrêter d'abord :
@@ -234,8 +226,6 @@ python -m data_pipeline.run --interval 300   # une collecte toutes les 5 minutes
 
 Calcul des indicateurs, enregistrés en Parquet, avec leur historique.
 
-Commit `dae2425`, fusion `a022271`.
-
 PostgreSQL contient l'état courant et l'historique des indicateurs. Cassandra conserve les snapshots des véhicules, de la météo et des indicateurs.
 
 ![Dossiers des médaillons](docs/captures/medaillons-data.png)
@@ -245,8 +235,6 @@ PostgreSQL contient l'état courant et l'historique des indicateurs. Cassandra c
 ## Étape 6 : API FastAPI
 
 API avec contrôle de santé, véhicules et indicateurs.
-
-Commit `afc84d8`, fusion `5266e9a`.
 
 Endpoints : `/api/health`, `/api/vehicles`, `/api/vehicles/{bike_id}`, `/api/vehicle-types`, `/api/kpis`, `/api/kpis/history`, `/api/distributions`, `/api/weather`.
 
@@ -270,8 +258,6 @@ python -m uvicorn backend.main:app --port 8000
 ## Étape 7 : dashboard Streamlit
 
 Tableau de bord avec indicateurs, carte, filtres, répartitions, évolution sur une période et actualisation manuelle ou automatique (60 s).
-
-Commit `1650004`, fusion `c8e3117`.
 
 Lancer le dashboard en Python, dans un troisième terminal (API démarrée) :
 
@@ -298,8 +284,6 @@ Dashboard : http://localhost:8501.
 
 Trois images : API, dashboard et pipeline. Base `python:3.11-slim`, utilisateur non root.
 
-Commit `09cda7b`, fusion `75a013e`.
-
 ```powershell
 Copy-Item .env.example .env   # première installation seulement, puis renseigner les mots de passe
 docker compose up -d postgres cassandra
@@ -325,8 +309,6 @@ La copie de `.env.example` ne sert qu'à la première installation : elle écras
 
 Jenkins construit les images et les publie, avec le commit court comme tag. Les chemins du rapport de couverture ont ensuite été corrigés.
 
-Commits `0c0d002`, `65c729c`, fusion `aa25a19`.
-
 - https://hub.docker.com/r/ervin23/urban-mobility-api
 - https://hub.docker.com/r/ervin23/urban-mobility-dashboard
 - https://hub.docker.com/r/ervin23/urban-mobility-pipeline
@@ -345,11 +327,9 @@ Commits `0c0d002`, `65c729c`, fusion `aa25a19`.
 
 ## Étape 10 : Kubernetes
 
-L'application a d'abord été déployée sur K3s dans une VM Multipass (`um-vm`). Le cluster retenu ensuite est celui de **Docker Desktop** (kubeadm), sur le PC. K3s a été désactivé dans la VM.
+Le cluster est celui de **Docker Desktop** (kubeadm), sur le PC.
 
 Le cahier des charges prévoit un VPS ou un cloud : le cluster est resté local à cause du coût du cloud. Un déploiement distant avec Docker, sans Kubernetes, a été réalisé sur AWS (étape 14).
-
-Commit `8f018a0` (manifests, Cassandra RF=3 et test de cohérence).
 
 | Manifest | Contenu |
 |---|---|
@@ -418,8 +398,6 @@ kubectl rollout status deployment/api -n urban-mobility
 kubectl get deployment api -n urban-mobility -o wide
 ```
 
-Le retour arrière ne modifie pas Git : le prochain déploiement Jenkins réapplique le dernier commit.
-
 ![Kubernetes : retour arrière de l'API](docs/captures/kubernetes-rollback.png)
 
 *Retour arrière de l'API : après `rollout undo`, le déploiement utilise l'ancienne image `e098181`, avec 2 réplicas sur 2 disponibles.*
@@ -428,13 +406,11 @@ Le retour arrière ne modifie pas Git : le prochain déploiement Jenkins réappl
 
 *Second `rollout undo` : l'API revient à l'image `d92ac11`, avec 2 réplicas sur 2 disponibles.*
 
-La même procédure vaut pour `dashboard` et `pipeline`. Elle a été testée sur l'API. Le retour arrière ne modifie pas Git : le prochain déploiement Jenkins réapplique le dernier commit. Pour un retour durable, annuler le commit avec `git revert`.
+La même procédure vaut pour `dashboard` et `pipeline`. Le retour arrière ne modifie pas Git : le prochain déploiement Jenkins réapplique le dernier commit. Pour un retour durable, annuler le commit avec `git revert`.
 
 ## Étape 11 : déploiement par Jenkins
 
 Ajout des étapes de déploiement et de vérification.
-
-Commit `786d296`, fusion `e098181`.
 
 | Étape Jenkins         | Rôle                                      |
 | ---------------------- | ------------------------------------------ |
@@ -478,7 +454,7 @@ Choix propres à un usage local : Jenkins accède au moteur Docker de l'hôte pa
 
 Prometheus, kube-state-metrics et Grafana.
 
-Commit `36b6d86`.
+Le **dashboard métier** (Streamlit) montre la flotte de véhicules à un utilisateur. La **supervision technique** (Grafana) montre l'état de la plateforme à un exploitant.
 
 ```powershell
 kubectl apply -f monitoring/kube-state-metrics.yaml -f monitoring/prometheus.yaml
@@ -544,7 +520,7 @@ kubectl get pods,services -n monitoring
 
 ## Étape 13 : Cassandra, réplication et cohérence
 
-3 nœuds, RF = 3. Détail des commandes et interprétations : [docs/cassandra/README.md](docs/cassandra/README.md). Commit de la documentation : `b098e88`.
+3 nœuds, RF = 3. Détail des commandes et interprétations : [docs/cassandra/README.md](docs/cassandra/README.md).
 
 | Configuration | Valeur |
 |---|---|
@@ -735,15 +711,13 @@ Puis, dans la console AWS : **Arrêter l'instance**.
 
 Limites : ce serveur n'exécute pas Kubernetes et Cassandra n'y a qu'un nœud. Le cluster Kubernetes et les trois nœuds Cassandra sont sur le PC (étapes 10 et 13). Jenkins ne déploie pas sur AWS.
 
-Auparavant, le 04/12/2026, le même lancement avait été testé dans une VM locale (Multipass) avec les images `e098181`.
-
 ## Étape 15 : fusion dans `main`
 
-README du projet (`b478a54`), fusion de la supervision et de la documentation dans `dev` (`d92ac11`), puis de la version finale dans `main` (`cd815cc`).
+README du projet, fusion de la supervision et de la documentation dans `dev`, puis de la version finale dans `main`.
 
 ![Historique Git : branches et fusions](docs/captures/git-historique.png)
 
-*Graphe `git log` : le travail passe pour l'essentiel par des branches `feature/*`, fusionnées dans `dev`, puis `dev` dans `main` (`cd815cc`).*
+*Graphe `git log` : le travail passe pour l'essentiel par des branches `feature/*`, fusionnées dans `dev`, puis `dev` dans `main`.*
 
 ## Sécurité
 
@@ -776,4 +750,4 @@ docker desktop stop
 
 Pour AWS : arrêter les services sur le serveur, puis l'instance dans la console (étape 14).
 
-Ne pas utiliser `docker compose down -v`, *Reset Kubernetes Cluster* ou `multipass delete` : les données seraient effacées.
+Ne pas utiliser `docker compose down -v` ou *Reset Kubernetes Cluster* : les données seraient effacées.
