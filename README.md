@@ -34,33 +34,33 @@ PostgreSQL contient l'état courant (remplacé à chaque collecte) et l'historiq
 
 ## Choix technologiques
 
-| Domaine | Choix |
-|---|---|
-| Collecte et ETL | Python, Pandas, Parquet |
-| Stockage | PostgreSQL 16, Cassandra 5.0.9 |
-| API et dashboard | FastAPI, Streamlit |
-| CI/CD et qualité | Jenkins, pytest, SonarQube |
-| Conteneurs | Docker, Docker Compose, Docker Hub |
-| Orchestration | Kubernetes (Docker Desktop, kubeadm) |
-| Supervision | Prometheus, Grafana |
-| Déploiement distant | AWS EC2, Docker Compose, SSH |
+| Domaine              | Choix                                |
+| -------------------- | ------------------------------------ |
+| Collecte et ETL      | Python, Pandas, Parquet              |
+| Stockage             | PostgreSQL 16, Cassandra 5.0.9       |
+| API et dashboard     | FastAPI, Streamlit                   |
+| CI/CD et qualité    | Jenkins, pytest, SonarQube           |
+| Conteneurs           | Docker, Docker Compose, Docker Hub   |
+| Orchestration        | Kubernetes (Docker Desktop, kubeadm) |
+| Supervision          | Prometheus, Grafana                  |
+| Déploiement distant | AWS EC2, Docker Compose, SSH         |
 
 ## Organisation du dépôt
 
-| Dossier ou fichier | Contenu |
-|---|---|
-| `data_pipeline/` | pipeline Bronze, Silver, Gold et chargement |
-| `backend/` | API FastAPI |
-| `frontend/` | dashboard Streamlit |
-| `database/` | schémas PostgreSQL et Cassandra, script de test de cohérence |
-| `tests/` | tests automatisés |
-| `ci/jenkins/` | image Jenkins |
-| `Jenkinsfile`, `sonar-project.properties` | pipeline CI/CD et périmètre SonarQube |
-| `docker-compose.yml` | lancement des composants avec Docker |
-| `k8s/` | manifests Kubernetes |
-| `monitoring/` | Prometheus, kube-state-metrics, Grafana |
-| `docs/` | captures, protocole et résultats Cassandra |
-| `starter/` | clients API issus du starter kit |
+| Dossier ou fichier                            | Contenu                                                        |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| `data_pipeline/`                            | pipeline Bronze, Silver, Gold et chargement                    |
+| `backend/`                                  | API FastAPI                                                    |
+| `frontend/`                                 | dashboard Streamlit                                            |
+| `database/`                                 | schémas PostgreSQL et Cassandra, script de test de cohérence |
+| `tests/`                                    | tests automatisés                                             |
+| `ci/jenkins/`                               | image Jenkins                                                  |
+| `Jenkinsfile`, `sonar-project.properties` | pipeline CI/CD et périmètre SonarQube                        |
+| `docker-compose.yml`                        | lancement des composants avec Docker                           |
+| `k8s/`                                      | manifests Kubernetes                                           |
+| `monitoring/`                               | Prometheus, kube-state-metrics, Grafana                        |
+| `docs/`                                     | captures, protocole et résultats Cassandra                    |
+| `starter/`                                  | clients API issus du starter kit                               |
 
 ## Prérequis et installation
 
@@ -80,14 +80,14 @@ Copy-Item .env.example .env   # puis renseigner les mots de passe
 
 Les mots de passe restent dans `.env`, qui n'est pas versionné.
 
-| Variable | Rôle |
-|---|---|
-| `APP_DB_PASSWORD` | mot de passe PostgreSQL (secret) |
-| `SONAR_DB_PASSWORD` | mot de passe de la base SonarQube (secret) |
-| `POSTGRES_HOST`, `POSTGRES_PORT` | adresse de PostgreSQL |
-| `CASSANDRA_HOST`, `CASSANDRA_PORT` | adresse de Cassandra |
-| `API_URL` | adresse de l'API pour le dashboard |
-| `LOG_LEVEL` | niveau de logs |
+| Variable                               | Rôle                                      |
+| -------------------------------------- | ------------------------------------------ |
+| `APP_DB_PASSWORD`                    | mot de passe PostgreSQL (secret)           |
+| `SONAR_DB_PASSWORD`                  | mot de passe de la base SonarQube (secret) |
+| `POSTGRES_HOST`, `POSTGRES_PORT`   | adresse de PostgreSQL                      |
+| `CASSANDRA_HOST`, `CASSANDRA_PORT` | adresse de Cassandra                       |
+| `API_URL`                            | adresse de l'API pour le dashboard         |
+| `LOG_LEVEL`                          | niveau de logs                             |
 
 ## Sommaire
 
@@ -156,16 +156,16 @@ python -m pytest --cov=. --cov-fail-under=80
 
 ### Ce que vérifient les tests
 
-| Fichier | Ce qui est testé |
-|---|---|
-| `test_dott_api.py`, `test_weather_api.py` | clients des API, structure de réponse invalide, météo absente |
-| `test_bronze.py` | enregistrement des données brutes, avec ou sans météo |
-| `test_silver.py`, `test_silver_files.py` | unités, lignes inutilisables, valeurs invalides, doublons, seuils de batterie, fraîcheur, fichiers Silver |
-| `test_gold.py` | calcul des indicateurs, données vides, base indisponible |
-| `test_load.py` | chargement dans PostgreSQL et Cassandra, bases indisponibles |
-| `test_run.py`, `test_logs.py` | exécution complète du pipeline, signalement des échecs, répétition, niveau de logs |
-| `test_api.py` | santé, filtres, paramètres refusés, données absentes, erreur de base (503) |
-| `test_dashboard.py` | appels à l'API, filtres, couleurs de la carte, fiche détaillée, page sans données ou en erreur |
+| Fichier                                       | Ce qui est testé                                                                                           |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `test_dott_api.py`, `test_weather_api.py` | clients des API, structure de réponse invalide, météo absente                                            |
+| `test_bronze.py`                            | enregistrement des données brutes, avec ou sans météo                                                    |
+| `test_silver.py`, `test_silver_files.py`  | unités, lignes inutilisables, valeurs invalides, doublons, seuils de batterie, fraîcheur, fichiers Silver |
+| `test_gold.py`                              | calcul des indicateurs, données vides, base indisponible                                                   |
+| `test_load.py`                              | chargement dans PostgreSQL et Cassandra, bases indisponibles                                                |
+| `test_run.py`, `test_logs.py`             | exécution complète du pipeline, signalement des échecs, répétition, niveau de logs                     |
+| `test_api.py`                               | santé, filtres, paramètres refusés, données absentes, erreur de base (503)                              |
+| `test_dashboard.py`                         | appels à l'API, filtres, couleurs de la carte, fiche détaillée, page sans données ou en erreur          |
 
 98 tests au total, couverture 95,5 %. La couverture porte sur `data_pipeline`, `backend`, `frontend` et `starter` ; `starter/main.py`, script de démonstration, est exclu de la couverture SonarQube.
 
@@ -331,15 +331,15 @@ Le cluster est celui de **Docker Desktop** (kubeadm), sur le PC.
 
 Le cahier des charges prévoit un VPS ou un cloud : le cluster est resté local à cause du coût du cloud. Un déploiement distant avec Docker, sans Kubernetes, a été réalisé sur AWS (étape 14).
 
-| Manifest | Contenu |
-|---|---|
-| [k8s/namespace.yaml](k8s/namespace.yaml) | namespace `urban-mobility` |
-| [k8s/config.yaml](k8s/config.yaml) | ConfigMap `app-config` |
-| [k8s/postgres.yaml](k8s/postgres.yaml) | Service et StatefulSet PostgreSQL |
-| [k8s/cassandra.yaml](k8s/cassandra.yaml) | Service headless et StatefulSet Cassandra |
-| [k8s/api.yaml](k8s/api.yaml) | Service et Deployment de l'API |
-| [k8s/dashboard.yaml](k8s/dashboard.yaml) | Service et Deployment du dashboard |
-| [k8s/pipeline.yaml](k8s/pipeline.yaml) | volume et Deployment du pipeline |
+| Manifest                                      | Contenu                                     |
+| --------------------------------------------- | ------------------------------------------- |
+| [k8s/namespace.yaml](k8s/namespace.yaml)       | namespace `urban-mobility`                |
+| [k8s/config.yaml](k8s/config.yaml)             | ConfigMap `app-config`                    |
+| [k8s/postgres.yaml](k8s/postgres.yaml)         | Service et StatefulSet PostgreSQL           |
+| [k8s/cassandra.yaml](k8s/cassandra.yaml)       | Service headless et StatefulSet Cassandra   |
+| [k8s/api.yaml](k8s/api.yaml)                   | Service et Deployment de l'API              |
+| [k8s/dashboard.yaml](k8s/dashboard.yaml)       | Service et Deployment du dashboard          |
+| [k8s/pipeline.yaml](k8s/pipeline.yaml)         | volume et Deployment du pipeline            |
 | [k8s/jenkins-rbac.yaml](k8s/jenkins-rbac.yaml) | compte, jeton et droits limités de Jenkins |
 
 Procédure de première installation :
@@ -428,13 +428,13 @@ Ajout des étapes de déploiement et de vérification.
 
 Aucune valeur secrète n'est dans Git.
 
-| Élément | Type | Usage |
-|---|---|---|
-| `sonar-token` | credential | token d'accès à SonarQube |
-| `dockerhub` | credential identifiant et token | publication des images |
-| `kubeconfig` | credential fichier secret | déploiement, avec le compte limité de `k8s/jenkins-rbac.yaml` |
-| `sonarqube` | serveur SonarQube | analyse et Quality Gate |
-| `sonar-scanner` | outil SonarQube Scanner | analyse du code |
+| Élément         | Type                            | Usage                                                             |
+| ----------------- | ------------------------------- | ----------------------------------------------------------------- |
+| `sonar-token`   | credential                      | token d'accès à SonarQube                                       |
+| `dockerhub`     | credential identifiant et token | publication des images                                            |
+| `kubeconfig`    | credential fichier secret       | déploiement, avec le compte limité de `k8s/jenkins-rbac.yaml` |
+| `sonarqube`     | serveur SonarQube               | analyse et Quality Gate                                           |
+| `sonar-scanner` | outil SonarQube Scanner         | analyse du code                                                   |
 
 Le fichier `kubeconfig` utilise le jeton du Secret `jenkins-token`, le serveur `https://host.docker.internal:6443` et `tls-server-name: kubernetes.docker.internal`.
 
@@ -471,26 +471,35 @@ Prometheus : http://localhost:30090. Grafana : http://localhost:30300.
 
 **Prometheus** (http://localhost:30090) : la page `/targets` montre les sources collectées toutes les 15 secondes. `UP` signifie que la collecte fonctionne. La page `/alerts` montre l'état des règles : `inactive` (condition non remplie), `pending` (remplie depuis moins que la durée prévue), `firing` (alerte active).
 
-| Cible | Mesures |
-|---|---|
-| `prometheus` | Prometheus lui-même |
+| Cible                  | Mesures                                    |
+| ---------------------- | ------------------------------------------ |
+| `prometheus`         | Prometheus lui-même                       |
 | `kube-state-metrics` | état des pods, réplicas et redémarrages |
-| `kubelet-ressources` | CPU et mémoire |
+| `kubelet-ressources` | CPU et mémoire                            |
 
 **Grafana** (http://localhost:30300, utilisateur `admin`, mot de passe choisi à la création du secret `grafana-admin`) : tableau de bord *Urban Mobility - Supervision technique*.
 
-| Panneau | Lecture |
-|---|---|
-| Nœuds Cassandra prêts | 3 attendus |
-| Pods prêts | nombre de pods prêts dans `urban-mobility` |
-| Pods indisponibles | 0 en fonctionnement normal |
-| Alertes actives | 0 en fonctionnement normal |
-| Disponibilité par pod | 1 = prêt, 0 = non prêt |
-| Réplicas disponibles par service | une baisse signale une perte de réplica |
-| CPU par pod | consommation en cœurs |
-| Mémoire par pod | mémoire utilisée |
-| Mémoire utilisée / limite | l'alerte `MemoireElevee` se déclenche au-delà de 90 % |
-| Redémarrages des conteneurs | une hausse signale un conteneur instable |
+Le tableau de bord est défini dans [monitoring/grafana.yaml](monitoring/grafana.yaml). Il affiche par défaut les 30 dernières minutes et s'actualise toutes les 15 secondes. Les quatre chiffres du haut donnent l'état actuel, les courbes montrent l'évolution.
+
+| Panneau | Ce qui est mesuré | Comment le lire |
+|---|---|---|
+| Nœuds Cassandra prêts | réplicas prêts du StatefulSet `cassandra` | 3 attendus ; en dessous, un nœud manque |
+| Pods prêts | somme des pods prêts dans `urban-mobility` | 8 en fonctionnement normal |
+| Pods indisponibles | pods existants mais non prêts | 0 en fonctionnement normal |
+| Alertes actives | alertes à l'état `firing` | 0 en fonctionnement normal ; une alerte `pending` n'est pas encore comptée |
+| Disponibilité par pod | état de chaque pod dans le temps | 1 = prêt, 0 = non prêt |
+| Réplicas disponibles par service | réplicas disponibles de `api`, `dashboard` et `pipeline` | 2 pour l'API, 1 pour les deux autres |
+| CPU par pod | consommation en cœurs, moyennée sur 2 minutes | un pic durable signale une charge anormale |
+| Mémoire par pod | mémoire utilisée par chaque pod | une hausse continue est à surveiller |
+| Mémoire utilisée / limite | part de la limite mémoire consommée | l'alerte `MemoireElevee` se déclenche au-delà de 90 % pendant 5 minutes |
+| Redémarrages des conteneurs | nombre cumulé de redémarrages | une hausse signale un conteneur instable |
+
+Exemple, quand un nœud est retiré avec `kubectl scale statefulset cassandra -n urban-mobility --replicas=2` :
+
+- « Nœuds Cassandra prêts » passe de 3 à 2 et « Pods prêts » de 8 à 7 ;
+- « Pods indisponibles » peut rester à 0 : le pod retiré n'existe plus, il n'est donc pas compté comme non prêt ;
+- si le nœud manque plus d'une minute, l'alerte `CassandraInjoignable` passe à `firing` et « Alertes actives » l'affiche ;
+- après le retour à `--replicas=3`, les valeurs reviennent à 3 et 8 quand le nœud est prêt.
 
 ![Prometheus : 3 cibles UP](docs/captures/prometheus-targets.png)
 
@@ -522,14 +531,14 @@ kubectl get pods,services -n monitoring
 
 3 nœuds, RF = 3. Détail des commandes et interprétations : [docs/cassandra/README.md](docs/cassandra/README.md).
 
-| Configuration | Valeur |
-|---|---|
-| Déploiement | StatefulSet `cassandra`, 3 réplicas, image `cassandra:5.0.9` |
-| Découverte | Service headless `cassandra`, seed `cassandra-0` |
-| Stockage | un volume persistant de 2 Gi par pod |
-| Topologie | `datacenter1`, `rack1` (`GossipingPropertyFileSnitch`) |
-| Keyspace | `mobility`, `NetworkTopologyStrategy`, `datacenter1: 3` (RF=3) |
-| Table de test | `mobility.consistency_test` |
+| Configuration | Valeur                                                               |
+| ------------- | -------------------------------------------------------------------- |
+| Déploiement  | StatefulSet `cassandra`, 3 réplicas, image `cassandra:5.0.9`    |
+| Découverte   | Service headless `cassandra`, seed `cassandra-0`                 |
+| Stockage      | un volume persistant de 2 Gi par pod                                 |
+| Topologie     | `datacenter1`, `rack1` (`GossipingPropertyFileSnitch`)         |
+| Keyspace      | `mobility`, `NetworkTopologyStrategy`, `datacenter1: 3` (RF=3) |
+| Table de test | `mobility.consistency_test`                                        |
 
 Le facteur de réplication (RF) est le nombre de copies de chaque donnée. Le niveau de cohérence est le nombre de réplicas qui doivent répondre : 1 pour ONE, 2 pour QUORUM, 3 pour ALL.
 
@@ -633,13 +642,13 @@ kubectl exec -n urban-mobility cassandra-0 -- nodetool getendpoints mobility con
 
 Déploiement du 05/12/2026 sur un serveur distant, **avec Docker Compose et sans Kubernetes**. Les images (tag `d92ac11`) viennent de Docker Hub et sont lancées à la main.
 
-| Élément | Valeur |
-|---|---|
-| Service | AWS EC2, région `eu-west-3` (Paris) |
-| Instance | `um-aws`, `m7i-flex.large` (8 Go) |
-| Système | Ubuntu 24.04 LTS, disque de 30 Gio |
-| Accès | SSH par clé (ED25519) ; HTTP et HTTPS non ouverts |
-| Docker | 29.1.3, Compose 2.40.3 |
+| Élément | Valeur                                             |
+| --------- | -------------------------------------------------- |
+| Service   | AWS EC2, région `eu-west-3` (Paris)             |
+| Instance  | `um-aws`, `m7i-flex.large` (8 Go)              |
+| Système  | Ubuntu 24.04 LTS, disque de 30 Gio                 |
+| Accès    | SSH par clé (ED25519) ; HTTP et HTTPS non ouverts |
+| Docker    | 29.1.3, Compose 2.40.3                             |
 
 ![AWS : instance EC2 en cours d'exécution](docs/captures/aws-instance.png)
 
