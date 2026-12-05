@@ -1,0 +1,37 @@
+PS> kubectl get pods,services,pvc,endpointslices -n urban-mobility   (04/12/2026)
+
+NAME                            READY   STATUS    RESTARTS      AGE
+pod/api-5997d8fb77-qvnsp        1/1     Running   1 (13m ago)   14m
+pod/api-5997d8fb77-vwbmw        1/1     Running   1 (13m ago)   14m
+pod/cassandra-0                 1/1     Running   4 (13m ago)   122m
+pod/cassandra-1                 1/1     Running   3 (13m ago)   50m
+pod/cassandra-2                 1/1     Running   3 (13m ago)   45m
+pod/dashboard-68586ddcc-h82lk   1/1     Running   1 (13m ago)   14m
+pod/pipeline-9c79c8b55-5tvz4    1/1     Running   1 (13m ago)   14m
+pod/postgres-0                  1/1     Running   4 (13m ago)   122m
+
+NAME                TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)             AGE
+service/api         ClusterIP   10.107.133.247   <none>        8000/TCP            118m
+service/cassandra   ClusterIP   None             <none>        9042/TCP,7000/TCP   122m
+service/dashboard   NodePort    10.105.175.11    <none>        8501:30501/TCP      118m
+service/postgres    ClusterIP   10.101.252.236   <none>        5432/TCP            122m
+
+NAME                                     STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   AGE
+persistentvolumeclaim/data-cassandra-0   Bound    pvc-af0454e1-d17f-4968-9fd5-30275b79f371   2Gi        RWO            hostpath       122m
+persistentvolumeclaim/data-cassandra-1   Bound    pvc-07159a7a-6718-441a-a98a-71c2a0acf68a   2Gi        RWO            hostpath       121m
+persistentvolumeclaim/data-cassandra-2   Bound    pvc-1e11c9e6-c2dc-46ba-b537-020c80bac3bb   2Gi        RWO            hostpath       120m
+persistentvolumeclaim/data-postgres-0    Bound    pvc-446a0022-d759-41d4-ac4c-f4f2377e1925   1Gi        RWO            hostpath       122m
+persistentvolumeclaim/pipeline-data      Bound    pvc-e5f57558-0e34-46be-b1ad-88e9ffc95711   2Gi        RWO            hostpath       118m
+
+NAME                                             ADDRESSTYPE   PORTS       ENDPOINTS                       AGE
+endpointslice.discovery.k8s.io/api-h9927         IPv4          8000        10.1.0.54,10.1.0.64             118m
+endpointslice.discovery.k8s.io/cassandra-rr5qs   IPv4          7000,9042   10.1.0.63,10.1.0.66,10.1.0.61   122m
+endpointslice.discovery.k8s.io/dashboard-w4t68   IPv4          8501        10.1.0.57                       118m
+endpointslice.discovery.k8s.io/postgres-2nq4f    IPv4          5432        10.1.0.53                       122m
+
+PS> kubectl exec -n urban-mobility cassandra-0 -- nodetool getendpoints mobility consistency_test s1-ONE
+10.1.0.61
+10.1.0.63
+10.1.0.66
+
+La clé s1-ONE est répliquée sur les trois nœuds Cassandra (mêmes adresses que le service cassandra).
