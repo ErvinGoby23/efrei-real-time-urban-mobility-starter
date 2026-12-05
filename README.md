@@ -309,6 +309,7 @@ La copie de `.env.example` ne sert qu'à la première installation : elle écras
 
 Jenkins construit les images et les publie, avec le commit court comme tag. Les chemins du rapport de couverture ont ensuite été corrigés.
 
+- Profil : https://hub.docker.com/u/ervin23
 - https://hub.docker.com/r/ervin23/urban-mobility-api
 - https://hub.docker.com/r/ervin23/urban-mobility-dashboard
 - https://hub.docker.com/r/ervin23/urban-mobility-pipeline
