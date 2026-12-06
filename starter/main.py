@@ -1,9 +1,3 @@
-"""Point d'entrée du Starter Kit EFREI.
-
-Ce programme vérifie l'accès aux deux sources et affiche un aperçu des données.
-Il ne réalise volontairement ni ETL complet, ni stockage, ni dashboard :
-ces développements font partie du travail demandé aux étudiants.
-"""
 from __future__ import annotations
 
 import json
